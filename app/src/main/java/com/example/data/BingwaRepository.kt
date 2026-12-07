@@ -40,6 +40,9 @@ class BingwaRepository(
     suspend fun findActiveRuleByPrice(priceKes: Int): BundleRuleEntity? =
         bundleRuleDao.findActiveRuleByPrice(priceKes)
 
+    suspend fun findRuleById(id: Long): BundleRuleEntity? =
+        bundleRuleDao.findById(id)
+
     suspend fun findOrderByMpesaCode(mpesaCode: String): PurchaseOrderEntity? =
         purchaseOrderDao.findByMpesaCode(mpesaCode)
 

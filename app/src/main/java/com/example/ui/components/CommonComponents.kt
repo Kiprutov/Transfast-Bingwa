@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
@@ -20,14 +23,18 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -35,19 +42,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.BundleRuleEntity
 import com.example.data.OrderStatus
 import com.example.data.PurchaseOrderEntity
+import com.example.data.UssdExecutionMode
+import com.example.engine.MpesaMessageParser
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalBingwaColors
 import java.text.SimpleDateFormat
@@ -378,6 +389,151 @@ fun FixPhoneDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BuyForNumberBottomSheet(
+    rules: List<BundleRuleEntity>,
+    preselectedRuleId: Long? = null,
+    onDismiss: () -> Unit,
+    onConfirmPurchase: (phone: String, ruleId: Long, customerName: String) -> Unit
+) {
+    val activeRules = remember(rules) {
+        val active = rules.filter { it.isActive }
+        active.ifEmpty { rules }
+    }
+    var selectedRuleId by remember(activeRules, preselectedRuleId) {
+        mutableLongStateOf(
+            preselectedRuleId?.takeIf { id -> activeRules.any { it.id == id } }
+                ?: activeRules.firstOrNull()?.id
+                ?: 0L
+        )
+    }
+    var phoneInput by remember { mutableStateOf("") }
+    var noteInput by remember { mutableStateOf("") }
+
+    val normalizedPhone = MpesaMessageParser.normalizeKenyanPhone(phoneInput)
+    val selectedRule = activeRules.firstOrNull { it.id == selectedRuleId }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Buy Bundle for Number",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = "Send a Safaricom *180*5# bundle directly to any recipient number.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = phoneInput,
+                onValueChange = { phoneInput = it },
+                label = { Text("Recipient Phone") },
+                placeholder = { Text("0712345678 or 0112345678") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                isError = phoneInput.isNotBlank() && normalizedPhone == null,
+                supportingText = if (phoneInput.isNotBlank() && normalizedPhone == null) {
+                    { Text("Enter a valid 10-digit Kenyan Safaricom number") }
+                } else if (normalizedPhone != null) {
+                    { Text("Normalized: $normalizedPhone") }
+                } else null,
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("buy_for_number_phone_input")
+            )
+
+            OutlinedTextField(
+                value = noteInput,
+                onValueChange = { noteInput = it },
+                label = { Text("Customer Name / Note (Optional)") },
+                placeholder = { Text("Direct Sale") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                text = "Select Bundle",
+                style = MaterialTheme.typography.titleSmall
+            )
+
+            if (activeRules.isEmpty()) {
+                Text(
+                    text = "Add at least one bundle rule in the Bundles tab first.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    activeRules.forEach { rule ->
+                        FilterChip(
+                            selected = rule.id == selectedRuleId,
+                            onClick = { selectedRuleId = rule.id },
+                            label = {
+                                Text("Ksh ${rule.priceKes} • ${rule.bundleName}")
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (selectedRule != null) {
+                val previewPhone = normalizedPhone ?: "{PHONE}"
+                val trace = if (selectedRule.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
+                    selectedRule.ussdStepSequence.replace("{PHONE}", previewPhone)
+                } else {
+                    "${selectedRule.ussdBaseCode} → ${selectedRule.ussdStepSequence.replace("{PHONE}", previewPhone).replace(",", " → ")}"
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = trace,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    if (normalizedPhone != null && selectedRule != null) {
+                        onConfirmPurchase(normalizedPhone, selectedRule.id, noteInput)
+                    }
+                },
+                enabled = normalizedPhone != null && selectedRule != null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("confirm_buy_for_number_button")
+            ) {
+                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    if (selectedRule != null) {
+                        "Buy Ksh ${selectedRule.priceKes} Bundle"
+                    } else {
+                        "Buy Bundle"
+                    }
+                )
+            }
+        }
+    }
 }
 
 fun formatTimestamp(millis: Long): String {

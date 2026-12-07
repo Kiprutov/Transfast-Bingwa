@@ -194,6 +194,50 @@ class UssdAutomationEngine(
         return insertedId
     }
 
+    suspend fun enqueueManualPurchase(
+        rawPhone: String,
+        ruleId: Long,
+        customerName: String = "Direct Sale"
+    ): Result<Long> {
+        val normalizedPhone = MpesaMessageParser.normalizeKenyanPhone(rawPhone)
+            ?: return Result.failure(IllegalArgumentException("Enter a valid Kenyan phone number (07... or 01...)."))
+        val rule = repository.findRuleById(ruleId)
+            ?: return Result.failure(IllegalArgumentException("Selected bundle rule no longer exists."))
+
+        val settings = settingsRepository.getCurrentSettings()
+        val refCode = "MAN" + System.currentTimeMillis().toString(36).uppercase().takeLast(7)
+        val cleanName = customerName.trim().ifBlank { "Direct Sale" }
+
+        val order = PurchaseOrderEntity(
+            mpesaCode = refCode,
+            customerPhone = normalizedPhone,
+            customerName = cleanName,
+            amountKes = rule.priceKes,
+            rawMessage = "Manual purchase: ${rule.bundleName} for $normalizedPhone",
+            sourceChannel = "DIRECT_BUY",
+            matchedRuleId = rule.id,
+            matchedBundleName = rule.bundleName,
+            ussdStepsSnapshot = rule.ussdStepSequence,
+            status = OrderStatus.QUEUED,
+            maxAttempts = settings.maxAutoRetries + 1,
+            isDryRun = false
+        )
+
+        val insertedId = repository.enqueueOrderIfUnique(order)
+        if (insertedId <= 0L) {
+            return Result.failure(IllegalStateException("Could not queue purchase. Try again."))
+        }
+
+        repository.log(
+            LogLevel.INFO,
+            "DIRECT_BUY",
+            "Queued manual purchase $refCode: Ksh ${rule.priceKes} (${rule.bundleName}) -> $normalizedPhone",
+            insertedId
+        )
+        triggerQueueProcessing()
+        return Result.success(insertedId)
+    }
+
     suspend fun retryOrder(orderId: Long, updatedPhone: String? = null) {
         val existing = repository.findOrderById(orderId) ?: return
         val normalizedPhone = if (!updatedPhone.isNullOrBlank()) {
@@ -249,7 +293,7 @@ class UssdAutomationEngine(
                 val nextOrder = repository.findNextExecutableOrder(now) ?: break
                 val settings = settingsRepository.getCurrentSettings()
 
-                if (!settings.serviceEnabled) {
+                if (!settings.serviceEnabled && nextOrder.sourceChannel != "DIRECT_BUY") {
                     break
                 }
 
@@ -302,7 +346,8 @@ class UssdAutomationEngine(
             )
         )
 
-        val rule = repository.findActiveRuleByPrice(order.amountKes)
+        val rule = order.matchedRuleId?.let { repository.findRuleById(it) }
+            ?: repository.findActiveRuleByPrice(order.amountKes)
         val baseCode = rule?.ussdBaseCode ?: settings.defaultUssdRoot
         val rawSequence = (rule?.ussdStepSequence ?: order.ussdStepsSnapshot).ifBlank { "1,{PHONE},1" }
         val resolvedSteps = rawSequence.split(",")

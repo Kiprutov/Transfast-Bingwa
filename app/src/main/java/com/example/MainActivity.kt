@@ -227,6 +227,7 @@ fun BingwaRootApp(
                             state = state,
                             onToggleService = viewModel::toggleService,
                             onSyncSms = viewModel::syncRecentMpesaSms,
+                            onBuyBundle = viewModel::buyBundleForNumber,
                             onRetryOrder = viewModel::retryOrder,
                             onCancelOrder = viewModel::cancelOrder,
                             onNavigateToSetup = { navigateTo(ROUTE_SETUP) },
@@ -239,7 +240,8 @@ fun BingwaRootApp(
                             onSaveRule = viewModel::saveBundleRule,
                             onToggleRule = viewModel::toggleBundleRule,
                             onDeleteRule = viewModel::deleteBundleRule,
-                            onResetDefaults = viewModel::resetDefaultCatalog
+                            onResetDefaults = viewModel::resetDefaultCatalog,
+                            onBuyBundle = viewModel::buyBundleForNumber
                         )
                     }
                     composable(ROUTE_LOGS) {

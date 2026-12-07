@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.BundleRuleEntity
 import com.example.data.UssdExecutionMode
+import com.example.ui.components.BuyForNumberBottomSheet
 import com.example.ui.theme.JetBrainsMonoFamily
 
 @Composable
@@ -63,11 +65,13 @@ fun BundlesScreen(
     onToggleRule: (BundleRuleEntity, Boolean) -> Unit,
     onDeleteRule: (Long) -> Unit,
     onResetDefaults: () -> Unit,
+    onBuyBundle: (phone: String, ruleId: Long, customerName: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     var editingRule by remember { mutableStateOf<BundleRuleEntity?>(null) }
+    var buyingRule by remember { mutableStateOf<BundleRuleEntity?>(null) }
     var showCreateSheet by remember { mutableStateOf(false) }
 
     val categories = listOf("All", "Data", "Minutes", "SMS")
@@ -150,6 +154,7 @@ fun BundlesScreen(
             items(filteredRules, key = { it.id }) { rule ->
                 BundleRuleCard(
                     rule = rule,
+                    onBuy = { buyingRule = rule },
                     onToggle = { active -> onToggleRule(rule, active) },
                     onEdit = { editingRule = rule },
                     onDelete = { onDeleteRule(rule.id) }
@@ -174,11 +179,24 @@ fun BundlesScreen(
             }
         )
     }
+
+    buyingRule?.let { selected ->
+        BuyForNumberBottomSheet(
+            rules = rules,
+            preselectedRuleId = selected.id,
+            onDismiss = { buyingRule = null },
+            onConfirmPurchase = { phone, ruleId, name ->
+                buyingRule = null
+                onBuyBundle(phone, ruleId, name)
+            }
+        )
+    }
 }
 
 @Composable
 private fun BundleRuleCard(
     rule: BundleRuleEntity,
+    onBuy: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -260,6 +278,13 @@ private fun BundleRuleCard(
                 }
 
                 Row {
+                    IconButton(onClick = onBuy) {
+                        Icon(
+                            Icons.Rounded.Send,
+                            contentDescription = "Buy for number",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     IconButton(onClick = onEdit) {
                         Icon(Icons.Rounded.Edit, contentDescription = "Edit rule")
                     }

@@ -15,6 +15,9 @@ interface BundleRuleDao {
     @Query("SELECT * FROM bundle_rules WHERE isActive = 1 AND priceKes = :priceKes LIMIT 1")
     suspend fun findActiveRuleByPrice(priceKes: Int): BundleRuleEntity?
 
+    @Query("SELECT * FROM bundle_rules WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): BundleRuleEntity?
+
     @Query("SELECT COUNT(*) FROM bundle_rules")
     suspend fun getRuleCount(): Int
 

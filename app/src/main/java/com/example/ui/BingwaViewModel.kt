@@ -171,6 +171,26 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun buyBundleForNumber(rawPhone: String, ruleId: Long, customerName: String = "") {
+        viewModelScope.launch {
+            val perms = readPermissionStatus(app)
+            permissionStatusFlow.value = perms
+            if (!perms.phoneGranted) {
+                toastMessageFlow.value = "Grant Phone permission in Setup to dial *180*5#."
+                return@launch
+            }
+            val result = engine.enqueueManualPurchase(
+                rawPhone = rawPhone,
+                ruleId = ruleId,
+                customerName = customerName
+            )
+            toastMessageFlow.value = result.fold(
+                onSuccess = { "Bundle purchase queued for $rawPhone." },
+                onFailure = { it.message ?: "Unable to queue purchase." }
+            )
+        }
+    }
+
     fun retryOrder(orderId: Long, updatedPhone: String? = null) {
         viewModelScope.launch {
             engine.retryOrder(orderId, updatedPhone)

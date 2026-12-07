@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
@@ -36,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.BingwaUiState
+import com.example.ui.components.BuyForNumberBottomSheet
 import com.example.ui.components.PurchaseOrderCard
 import com.example.ui.components.formatUptime
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -69,6 +73,7 @@ fun DashboardScreen(
     state: BingwaUiState,
     onToggleService: (Boolean) -> Unit,
     onSyncSms: () -> Unit,
+    onBuyBundle: (phone: String, ruleId: Long, customerName: String) -> Unit,
     onRetryOrder: (Long, String?) -> Unit,
     onCancelOrder: (Long) -> Unit,
     onNavigateToSetup: () -> Unit,
@@ -76,6 +81,7 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showBuySheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.settings.serviceEnabled) {
         while (state.settings.serviceEnabled) {
@@ -170,6 +176,20 @@ fun DashboardScreen(
             }
         }
 
+        // Direct Buy for Number button
+        item {
+            FilledTonalButton(
+                onClick = { showBuySheet = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_buy_for_number_button")
+            ) {
+                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Buy Bundle for a Number")
+            }
+        }
+
         // 4. Live Queue & Recent Orders Header
         item {
             Row(
@@ -251,6 +271,17 @@ fun DashboardScreen(
                 )
             }
         }
+    }
+
+    if (showBuySheet) {
+        BuyForNumberBottomSheet(
+            rules = state.rules,
+            onDismiss = { showBuySheet = false },
+            onConfirmPurchase = { phone, ruleId, name ->
+                showBuySheet = false
+                onBuyBundle(phone, ruleId, name)
+            }
+        )
     }
 }
 

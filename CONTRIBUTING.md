@@ -1,6 +1,6 @@
-# Contributing to Bingwa Auto
+# Contributing to Bingwa Sokoni
 
-Thank you for helping improve **Bingwa Auto** for the open-source community!
+Thank you for helping improve **Bingwa Sokoni** for the open-source community!
 
 ## How to Contribute
 

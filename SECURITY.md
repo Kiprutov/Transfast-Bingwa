@@ -15,7 +15,7 @@ The following files are blocked via `.gitignore`:
 
 ## Data & Permission Transparency
 
-Bingwa Auto requests sensitive Android permissions (`RECEIVE_SMS`, `READ_SMS`, `CALL_PHONE`, `READ_PHONE_STATE`, Accessibility Service, Notification Listener) **solely** to automate M-Pesa confirmation parsing and `*180*5#` bundle dialing locally on the user's device.
+Bingwa Sokoni requests sensitive Android permissions (`RECEIVE_SMS`, `READ_SMS`, `CALL_PHONE`, `READ_PHONE_STATE`, Accessibility Service, Notification Listener) **solely** to automate M-Pesa confirmation parsing and `*180*5#` bundle dialing locally on the user's device.
 
 - All parsed orders and logs are stored locally in the app's private sandbox (`bingwa_auto_db`).
 - No SMS messages, phone numbers, or balances are transmitted off-device.

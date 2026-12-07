@@ -72,9 +72,9 @@ class AutomationNotifier(private val context: Context) {
         )
 
         val title = if (isDryRun) {
-            "Bingwa Auto Active • Dry-Run Mode"
+            "Bingwa Sokoni Active • Dry-Run Mode"
         } else {
-            "Bingwa Auto Active • *180*5#"
+            "Bingwa Sokoni Active • *180*5#"
         }
 
         return NotificationCompat.Builder(context, CHANNEL_UPTIME)

@@ -1,4 +1,4 @@
-# Bingwa Auto
+# Bingwa Sokoni
 
 **100% Open-Source Android Automation for Safaricom Bingwa Sokoni (`*180*5#`) & M-Pesa Agents**
 
@@ -6,13 +6,13 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-0F766E.svg)]()
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF.svg)]()
 
-> **Open Source & Free for Everyone:** Bingwa Auto is released under the [MIT License](LICENSE). Anyone is free to use, inspect, fork, modify, self-host, and distribute this software for personal or commercial Bingwa Sokoni operations—with zero telemetry, zero hidden servers, and zero subscription lock-in.
+> **Open Source & Free for Everyone:** Bingwa Sokoni is released under the [MIT License](LICENSE). Anyone is free to use, inspect, fork, modify, self-host, and distribute this software for personal or commercial Bingwa Sokoni operations—with zero telemetry, zero hidden servers, and zero subscription lock-in.
 
 ---
 
-## Why Bingwa Auto?
+## Why Bingwa Sokoni?
 
-Bingwa Sokoni agents often lose sales or risk double-charging customers when manually reading M-Pesa SMS confirmations and dialing `*180*5#` under busy network conditions. **Bingwa Auto** replaces manual dialing with a permission-based, resilient on-device background service built for **maximum uptime** and **graceful error recovery**.
+Bingwa Sokoni agents often lose sales or risk double-charging customers when manually reading M-Pesa SMS confirmations and dialing `*180*5#` under busy network conditions. **Bingwa Sokoni** replaces manual dialing with a permission-based, resilient on-device background service built for **maximum uptime** and **graceful error recovery**.
 
 ### Core Features
 
@@ -56,8 +56,8 @@ Bingwa Sokoni agents often lose sales or risk double-charging customers when man
 
 ### 1. Clone & Configure Local Environment
 ```bash
-git clone https://github.com/<your-username>/bingwa-auto.git
-cd bingwa-auto
+git clone https://github.com/<your-username>/bingwa-sokoni.git
+cd bingwa-sokoni
 ```
 *(Optional)* If you customize secrets locally via the Secrets Gradle Plugin, copy `.env.example` to `.env`—never commit `.env`:
 ```bash
@@ -81,8 +81,8 @@ The output APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 1. Install the APK on your Android phone with your Safaricom Bingwa Sokoni SIM inserted.
 2. If sideloaded outside Google Play, Android 13+ restricts Accessibility and Notification Listener toggles by default:
-   - Open **Settings → Apps → Bingwa Auto → ⋮ (top-right) → Allow restricted settings**.
-3. Open **Bingwa Auto → Setup** and enable all **6 Uptime Guards**:
+   - Open **Settings → Apps → Bingwa Sokoni → ⋮ (top-right) → Allow restricted settings**.
+3. Open **Bingwa Sokoni → Setup** and enable all **6 Uptime Guards**:
    - SMS Access (`RECEIVE_SMS`, `READ_SMS`)
    - Phone & Dual-SIM (`CALL_PHONE`, `READ_PHONE_STATE`)
    - USSD Menu Auto-Responder (Accessibility)
@@ -99,7 +99,7 @@ Contributions from the Kenyan developer & Bingwa agent community are warmly welc
 
 ## Disclaimer
 
-Bingwa Auto is an independent open-source utility and is **not affiliated with, endorsed by, or sponsored by Safaricom PLC or M-Pesa**. Users are responsible for complying with carrier terms of service and verifying their `*180*5#` USSD menu steps inside the app's **Bundles** tab whenever Safaricom updates menu structures.
+Bingwa Sokoni is an independent open-source utility and is **not affiliated with, endorsed by, or sponsored by Safaricom PLC or M-Pesa**. Users are responsible for complying with carrier terms of service and verifying their `*180*5#` USSD menu steps inside the app's **Bundles** tab whenever Safaricom updates menu structures.
 
 ## License
 

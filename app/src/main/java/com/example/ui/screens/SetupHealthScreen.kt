@@ -178,7 +178,7 @@ fun SetupHealthScreen(
             PermissionGuardCard(
                 icon = Icons.Rounded.BatteryChargingFull,
                 title = "Unrestricted Battery Uptime",
-                description = "Exempts Bingwa Auto from Android Doze so background queue stays online 24/7.",
+                description = "Exempts Bingwa Sokoni from Android Doze so background queue stays online 24/7.",
                 granted = permissions.batteryOptimizationIgnored,
                 actionLabel = "Allow Unrestricted",
                 testTag = "battery_exempt_button",

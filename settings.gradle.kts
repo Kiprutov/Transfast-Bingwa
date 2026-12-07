@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Bingwa Auto"
+rootProject.name = "Bingwa Sokoni"
 
 include(":app")

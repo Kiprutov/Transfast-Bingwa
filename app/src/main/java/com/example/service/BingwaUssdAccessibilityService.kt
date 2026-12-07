@@ -1,6 +1,7 @@
 package com.example.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -11,11 +12,20 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
 
     private val dialerPackages = setOf(
         "com.android.phone",
+        "com.android.dialer",
         "com.google.android.dialer",
         "com.samsung.android.dialer",
         "com.android.server.telecom",
         "com.miui.securitycenter",
-        "com.mediatek.telephony"
+        "com.mediatek.telephony",
+        "com.sh.smart.caller",
+        "com.transsion.dialer",
+        "com.itel.dialer",
+        "com.tecno.dialer",
+        "com.oplus.dialer",
+        "com.coloros.phonemanager",
+        "com.huawei.contacts",
+        "com.android.incallui"
     )
 
     override fun onServiceConnected() {
@@ -23,7 +33,7 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
         UssdSessionCoordinator.setAccessibilityConnected(true)
     }
 
-    override fun onUnbind(intent: android.content.Intent?): Boolean {
+    override fun onUnbind(intent: Intent?): Boolean {
         UssdSessionCoordinator.setAccessibilityConnected(false)
         return super.onUnbind(intent)
     }
@@ -44,7 +54,6 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
 
         val editTextNode = findFirstEditableNode(root)
 
-        // Check if carrier returned a terminal response (success or error)
         val classified = UssdSessionCoordinator.classifyCarrierResponse(dialogText)
         if (classified != null && editTextNode == null) {
             if (session.autoDismissDialog) {
@@ -54,7 +63,6 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
             return
         }
 
-        // If carrier shows a terminal error even with an input box or OK button
         if (classified is UssdExecutionResult.Failure) {
             if (session.autoDismissDialog) {
                 clickPositiveOrDismissButton(root)
@@ -63,9 +71,9 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Interactive menu prompt with EditText
         if (editTextNode != null && session.currentStepIndex < session.steps.size) {
             val stepValue = session.steps[session.currentStepIndex]
+            editTextNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val args = Bundle().apply {
                 putCharSequence(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
@@ -84,7 +92,6 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
             return
         }
 
-        // All steps submitted and no EditText remains -> final carrier confirmation screen
         if (editTextNode == null && session.currentStepIndex >= session.steps.size) {
             if (session.autoDismissDialog) {
                 clickPositiveOrDismissButton(root)
@@ -162,7 +169,6 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
                 return match.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
         }
-        // Fallback: click rightmost clickable button if any
         return buttons.lastOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
     }
 }

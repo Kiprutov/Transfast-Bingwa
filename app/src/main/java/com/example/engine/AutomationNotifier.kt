@@ -50,7 +50,7 @@ class AutomationNotifier(private val context: Context) {
         }
     }
 
-    fun buildServiceNotification(statusLine: String, isDryRun: Boolean): Notification {
+    fun buildServiceNotification(statusLine: String): Notification {
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -71,15 +71,9 @@ class AutomationNotifier(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (isDryRun) {
-            "Bingwa Sokoni Active • Dry-Run Mode"
-        } else {
-            "Bingwa Sokoni Active • *180*5#"
-        }
-
         return NotificationCompat.Builder(context, CHANNEL_UPTIME)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
+            .setContentTitle("Bingwa Sokoni Active • *180*5#")
             .setContentText(statusLine)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -89,9 +83,9 @@ class AutomationNotifier(private val context: Context) {
             .build()
     }
 
-    fun updateServiceNotification(statusLine: String, isDryRun: Boolean) {
+    fun updateServiceNotification(statusLine: String) {
         if (!canPostNotifications()) return
-        manager?.notify(SERVICE_NOTIFICATION_ID, buildServiceNotification(statusLine, isDryRun))
+        manager?.notify(SERVICE_NOTIFICATION_ID, buildServiceNotification(statusLine))
     }
 
     fun notifyActionRequired(orderId: Long, title: String, body: String) {

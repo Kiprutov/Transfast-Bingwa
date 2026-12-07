@@ -22,7 +22,6 @@ import com.example.engine.EngineHealthSnapshot
 import com.example.engine.UssdSessionCoordinator
 import com.example.service.BingwaForegroundService
 import com.example.service.BingwaUssdAccessibilityService
-import com.example.service.MpesaNotificationListenerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -143,7 +142,8 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
                 val perms = readPermissionStatus(app)
                 permissionStatusFlow.value = perms
                 if (!perms.coreReady) {
-                    toastMessageFlow.value = "Grant SMS & Phone permissions in Setup before starting live uptime."
+                    toastMessageFlow.value = "Grant SMS & Phone permissions in Setup before starting."
+                    return@launch
                 }
                 settingsRepo.setServiceEnabled(true)
                 BingwaForegroundService.start(app)
@@ -154,29 +154,19 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setDryRunMode(enabled: Boolean) {
+    fun syncRecentMpesaSms() {
         viewModelScope.launch {
-            settingsRepo.setDryRunMode(enabled)
-            toastMessageFlow.value = if (enabled) {
-                "Dry-Run Mode ON: USSD *180*5# calls are safely simulated."
-            } else {
-                "Live Mode ON: Real *180*5# USSD bundles will be purchased."
+            val perms = readPermissionStatus(app)
+            permissionStatusFlow.value = perms
+            if (!perms.smsGranted) {
+                toastMessageFlow.value = "Grant SMS permission in Setup to sync inbox messages."
+                return@launch
             }
-        }
-    }
-
-    fun submitTestSms(rawSms: String) {
-        viewModelScope.launch {
-            val id = engine.handleIncomingRawMessage(
-                rawMessage = rawSms,
-                sourceChannel = "MANUAL_TEST",
-                sender = "MPESA",
-                bypassSenderCheck = true
-            )
-            toastMessageFlow.value = if (id != null) {
-                "M-Pesa message queued (#$id)."
+            val recovered = engine.syncRecentInboxMessages(withinLastMillis = 60 * 60_000L)
+            toastMessageFlow.value = if (recovered > 0) {
+                "Queued $recovered missed M-Pesa payment(s) from SMS inbox."
             } else {
-                "Message ignored: not a valid incoming M-Pesa confirmation or duplicate code."
+                "No unfulfilled M-Pesa SMS found in the last hour."
             }
         }
     }

@@ -226,8 +226,7 @@ fun BingwaRootApp(
                         DashboardScreen(
                             state = state,
                             onToggleService = viewModel::toggleService,
-                            onSetDryRunMode = viewModel::setDryRunMode,
-                            onSubmitTestSms = viewModel::submitTestSms,
+                            onSyncSms = viewModel::syncRecentMpesaSms,
                             onRetryOrder = viewModel::retryOrder,
                             onCancelOrder = viewModel::cancelOrder,
                             onNavigateToSetup = { navigateTo(ROUTE_SETUP) },
@@ -247,6 +246,7 @@ fun BingwaRootApp(
                         OrdersLogsScreen(
                             orders = state.orders,
                             logs = state.logs,
+                            onSyncSms = viewModel::syncRecentMpesaSms,
                             onRetryOrder = viewModel::retryOrder,
                             onCancelOrder = viewModel::cancelOrder,
                             onClearLogs = viewModel::clearLogs

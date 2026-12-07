@@ -27,7 +27,7 @@ Bingwa Sokoni agents often lose sales or risk double-charging customers when man
   - **Fatal / Account Errors** (*Insufficient balance, Invalid number*) stop retrying immediately and trigger a high-priority operator alert.
   - **Masked Phone Numbers:** Detects masked M-Pesa Till numbers (e.g., `254712***678`), flags the order as `NEEDS_PHONE`, and lets the agent enter the number in one tap.
 - **24/7 Uptime Architecture:** Uses a `specialUse` Foreground Service (`START_STICKY`), `BOOT_COMPLETED` auto-resume, SIM/Airplane-mode pre-flight checks, and a guided **Setup & Health** checklist.
-- **Dry-Run Safe Mode & Test SMS Simulator:** Test your `*180*5#` pricing catalog and M-Pesa parser safely without spending real airtime.
+- **SMS Inbox Recovery Sync:** Automatically recovers missed M-Pesa confirmations from `Telephony.Sms.Inbox` on startup or with one-tap **Sync SMS** so no customer payment is ever skipped.
 
 ---
 
@@ -89,7 +89,7 @@ The output APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
    - Backup Notification Reader
    - Unrestricted Battery Optimization
    - Service & Alert Notifications
-4. Keep **Dry-Run Safe Mode** ON in the **Control** tab and use **Test SMS** to verify your bundle catalog before enabling Live Mode.
+4. Review your `*180*5#` steps in the **Bundles** tab and tap **Start** on the **Control** tab to begin live fulfillment.
 
 ---
 

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_bingwa_foreground_1796643605485"
+        android:drawable="@drawable/ic_bingwa_logo_1796651753026"
         android:gravity="center" />
 </layer-list>

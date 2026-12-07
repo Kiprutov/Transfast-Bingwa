@@ -59,7 +59,7 @@ fun OrderStatusBadge(status: OrderStatus, isDryRun: Boolean) {
     val bingwaColors = LocalBingwaColors.current
     val (label, containerColor, contentColor) = when (status) {
         OrderStatus.FULFILLED -> Triple(
-            if (isDryRun) "SIMULATED" else "FULFILLED",
+            "FULFILLED",
             bingwaColors.successContainer,
             bingwaColors.success
         )

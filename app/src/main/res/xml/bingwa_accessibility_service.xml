@@ -6,4 +6,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="100"
-    android:packageNames="com.android.phone,com.google.android.dialer,com.samsung.android.dialer,com.android.server.telecom,com.miui.securitycenter,com.mediatek.telephony" />
+    android:packageNames="com.android.phone,com.android.dialer,com.google.android.dialer,com.samsung.android.dialer,com.android.server.telecom,com.miui.securitycenter,com.mediatek.telephony,com.sh.smart.caller,com.transsion.dialer,com.itel.dialer,com.tecno.dialer,com.oplus.dialer,com.coloros.phonemanager,com.huawei.contacts,com.android.incallui" />

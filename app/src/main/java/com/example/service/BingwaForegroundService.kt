@@ -45,8 +45,7 @@ class BingwaForegroundService : Service() {
         }
 
         val initialNotification = app.notifier.buildServiceNotification(
-            statusLine = "Listening for M-Pesa confirmations • Queue ready",
-            isDryRun = false
+            statusLine = "Listening for M-Pesa confirmations • Queue ready"
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -77,10 +76,7 @@ class BingwaForegroundService : Service() {
                     app.engine.recordHeartbeat()
                     app.engine.triggerQueueProcessing()
                     val health = app.engine.health.value
-                    app.notifier.updateServiceNotification(
-                        statusLine = health.statusHeadline,
-                        isDryRun = settings.dryRunMode
-                    )
+                    app.notifier.updateServiceNotification(statusLine = health.statusHeadline)
                     delay(20_000L)
                 }
             }

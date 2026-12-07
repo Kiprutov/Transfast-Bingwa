@@ -25,38 +25,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SimCard
-import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +53,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,20 +64,17 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalBingwaColors
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     state: BingwaUiState,
     onToggleService: (Boolean) -> Unit,
-    onSetDryRunMode: (Boolean) -> Unit,
-    onSubmitTestSms: (String) -> Unit,
+    onSyncSms: () -> Unit,
     onRetryOrder: (Long, String?) -> Unit,
     onCancelOrder: (Long) -> Unit,
     onNavigateToSetup: () -> Unit,
     onNavigateToOrders: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showTestSmsSheet by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(state.settings.serviceEnabled) {
@@ -106,13 +90,12 @@ fun DashboardScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Hero Uptime Control Card
+        // 1. Minimal Live Uptime Control Card
         item {
             UptimeHeroCard(
                 isRunning = isRunning,
-                isDryRun = state.settings.dryRunMode,
                 headline = state.health.statusHeadline,
                 simLabel = when (state.settings.targetSimSlot) {
                     0 -> "SIM 1"
@@ -121,155 +104,73 @@ fun DashboardScreen(
                 },
                 uptimeText = formatUptime(state.settings.serviceStartedAtMillis, nowMillis),
                 airplaneMode = state.health.airplaneModeOn,
-                onToggleService = { onToggleService(!isRunning) },
-                onToggleDryRun = onSetDryRunMode
+                onToggleService = { onToggleService(!isRunning) }
             )
         }
 
-        // 2. Reliability Guard Strip
+        // 2. Compact Readiness Guards Strip
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Uptime Guards (${state.permissions.readinessCount}/6)",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    TextButton(onClick = onNavigateToSetup) {
-                        Text("Configure")
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GuardStatusPill(
-                        label = "SMS",
-                        granted = state.permissions.smsGranted,
-                        icon = Icons.Rounded.Sms,
-                        onClick = onNavigateToSetup,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GuardStatusPill(
-                        label = "Notif",
-                        granted = state.permissions.notificationListenerEnabled,
-                        icon = Icons.Rounded.NotificationsActive,
-                        onClick = onNavigateToSetup,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GuardStatusPill(
-                        label = "USSD",
-                        granted = state.permissions.accessibilityEnabled,
-                        icon = Icons.Rounded.TouchApp,
-                        onClick = onNavigateToSetup,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GuardStatusPill(
-                        label = "Battery",
-                        granted = state.permissions.batteryOptimizationIgnored,
-                        icon = Icons.Rounded.BatteryChargingFull,
-                        onClick = onNavigateToSetup,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // 3. Telemetry Metrics Grid
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    TelemetryTile(
-                        title = "Fulfilled Today",
-                        value = "${state.metrics.fulfilledToday}",
-                        subtitle = "bundles sent",
-                        accent = bingwaColors.success,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryTile(
-                        title = "Today Revenue",
-                        value = "Ksh ${state.metrics.revenueTodayKes}",
-                        subtitle = "M-Pesa matched",
-                        accent = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    TelemetryTile(
-                        title = "Success Rate",
-                        value = "${state.metrics.successRatePercent}%",
-                        subtitle = "USSD completion",
-                        accent = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryTile(
-                        title = "Active Queue",
-                        value = "${state.metrics.activeQueueCount}",
-                        subtitle = if (state.metrics.failedOrActionCount > 0) {
-                            "${state.metrics.failedOrActionCount} need attention"
-                        } else {
-                            "0 failures"
-                        },
-                        accent = if (state.metrics.failedOrActionCount > 0) {
-                            bingwaColors.warning
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // 4. Quick Action Bar (Test M-Pesa SMS)
-        item {
-            ElevatedCard(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Test M-Pesa & *180*5# Pipeline",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = "Simulate an incoming M-Pesa SMS to verify bundle matching and queue handling.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    OutlinedButton(
-                        onClick = { showTestSmsSheet = true },
-                        modifier = Modifier.testTag("open_test_sms_button")
-                    ) {
-                        Icon(Icons.Rounded.Science, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Test SMS")
-                    }
-                }
+                GuardStatusPill(
+                    label = "SMS",
+                    granted = state.permissions.smsGranted,
+                    onClick = onNavigateToSetup,
+                    modifier = Modifier.weight(1f)
+                )
+                GuardStatusPill(
+                    label = "Notif",
+                    granted = state.permissions.notificationListenerEnabled,
+                    onClick = onNavigateToSetup,
+                    modifier = Modifier.weight(1f)
+                )
+                GuardStatusPill(
+                    label = "USSD",
+                    granted = state.permissions.accessibilityEnabled,
+                    onClick = onNavigateToSetup,
+                    modifier = Modifier.weight(1f)
+                )
+                GuardStatusPill(
+                    label = "Battery",
+                    granted = state.permissions.batteryOptimizationIgnored,
+                    onClick = onNavigateToSetup,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
-        // 5. Active Queue & Recent Orders
+        // 3. Minimal Today's Telemetry
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TelemetryTile(
+                    title = "Fulfilled Today",
+                    value = "${state.metrics.fulfilledToday}",
+                    subtitle = "${state.metrics.successRatePercent}% success",
+                    accent = bingwaColors.success,
+                    modifier = Modifier.weight(1f)
+                )
+                TelemetryTile(
+                    title = "Revenue Today",
+                    value = "Ksh ${state.metrics.revenueTodayKes}",
+                    subtitle = if (state.metrics.activeQueueCount > 0) {
+                        "${state.metrics.activeQueueCount} in queue"
+                    } else if (state.metrics.failedOrActionCount > 0) {
+                        "${state.metrics.failedOrActionCount} need attention"
+                    } else {
+                        "Queue clear"
+                    },
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 4. Live Queue & Recent Orders Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -280,13 +181,23 @@ fun DashboardScreen(
                     text = if (state.activeQueue.isNotEmpty()) {
                         "Live Queue (${state.activeQueue.size})"
                     } else {
-                        "Recent Activity"
+                        "Recent Orders"
                     },
                     style = MaterialTheme.typography.titleMedium
                 )
-                if (state.orders.isNotEmpty()) {
-                    TextButton(onClick = onNavigateToOrders) {
-                        Text("View All (${state.orders.size})")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onSyncSms,
+                        modifier = Modifier.testTag("sync_sms_button")
+                    ) {
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Sync SMS")
+                    }
+                    if (state.orders.isNotEmpty()) {
+                        TextButton(onClick = onNavigateToOrders) {
+                            Text("All (${state.orders.size})")
+                        }
                     }
                 }
             }
@@ -311,20 +222,20 @@ fun DashboardScreen(
                             .fillMaxWidth()
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Bolt,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(32.dp)
                         )
                         Text(
-                            text = "Ready for M-Pesa Payments",
+                            text = "Listening for M-Pesa Payments",
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = "Start the uptime service above or tap Test SMS to verify your *180*5# bundle automation.",
+                            text = "Incoming M-Pesa confirmations will automatically queue and dial *180*5#.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -341,30 +252,16 @@ fun DashboardScreen(
             }
         }
     }
-
-    if (showTestSmsSheet) {
-        TestSmsBottomSheet(
-            isDryRun = state.settings.dryRunMode,
-            onToggleDryRun = onSetDryRunMode,
-            onDismiss = { showTestSmsSheet = false },
-            onSubmit = { sms ->
-                onSubmitTestSms(sms)
-                showTestSmsSheet = false
-            }
-        )
-    }
 }
 
 @Composable
 private fun UptimeHeroCard(
     isRunning: Boolean,
-    isDryRun: Boolean,
     headline: String,
     simLabel: String,
     uptimeText: String,
     airplaneMode: Boolean,
-    onToggleService: () -> Unit,
-    onToggleDryRun: (Boolean) -> Unit
+    onToggleService: () -> Unit
 ) {
     val bingwaColors = LocalBingwaColors.current
     val pulseTransition = rememberInfiniteTransition(label = "uptime_pulse")
@@ -391,7 +288,7 @@ private fun UptimeHeroCard(
             .background(Brush.linearGradient(gradientColors))
             .padding(20.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -409,7 +306,7 @@ private fun UptimeHeroCard(
                             .background(if (isRunning) Color(0xFF4ADE80) else Color(0xFF9CA3AF))
                     )
                     Text(
-                        text = if (isRunning) "SERVICE ONLINE" else "SERVICE STANDBY",
+                        text = if (isRunning) "LIVE • *180*5#" else "STANDBY",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = Color.White.copy(alpha = 0.9f)
                     )
@@ -431,7 +328,7 @@ private fun UptimeHeroCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "$simLabel • *180*5#",
+                            text = simLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White
                         )
@@ -454,7 +351,7 @@ private fun UptimeHeroCard(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (isRunning) "Uptime $uptimeText" else "Tap Start to monitor M-Pesa 24/7",
+                        text = if (isRunning) "Uptime $uptimeText" else "Tap Start for 24/7 automation",
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = Color.White.copy(alpha = 0.8f)
                     )
@@ -479,47 +376,6 @@ private fun UptimeHeroCard(
                     Text(if (isRunning) "Pause" else "Start")
                 }
             }
-
-            // Dry-Run Mode Strip inside Hero
-            Surface(
-                color = if (isDryRun) Color(0xFFF59E0B).copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.2f),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = if (isDryRun) Icons.Rounded.Science else Icons.Rounded.Shield,
-                            contentDescription = null,
-                            tint = if (isDryRun) Color(0xFFFCD34D) else Color(0xFF6EE7B7),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = if (isDryRun) {
-                                "Dry-Run Safe Mode (no real USSD spent)"
-                            } else {
-                                "Live Fulfillment (*180*5# auto-dial active)"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White
-                        )
-                    }
-                    Switch(
-                        checked = isDryRun,
-                        onCheckedChange = onToggleDryRun,
-                        modifier = Modifier.testTag("dry_run_switch")
-                    )
-                }
-            }
         }
     }
 }
@@ -528,7 +384,6 @@ private fun UptimeHeroCard(
 private fun GuardStatusPill(
     label: String,
     granted: Boolean,
-    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -546,17 +401,18 @@ private fun GuardStatusPill(
         color = bg,
         shape = RoundedCornerShape(12.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
                 contentDescription = "$label status",
                 tint = fg,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(15.dp)
             )
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -580,7 +436,7 @@ private fun TelemetryTile(
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = title,
@@ -602,102 +458,6 @@ private fun TelemetryTile(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TestSmsBottomSheet(
-    isDryRun: Boolean,
-    onToggleDryRun: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit
-) {
-    val randomCode = remember {
-        val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        "U" + (1..9).map { chars.random() }.joinToString("")
-    }
-    var smsText by remember {
-        mutableStateOf(
-            "$randomCode Confirmed. You have received Ksh50.00 from JOHN KAMAU 254712345678 on 7/12/26 at 10:42 AM. New M-PESA balance is Ksh2,450.00."
-        )
-    }
-
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Simulate Incoming M-Pesa SMS",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(
-                text = "Choose a sample M-Pesa confirmation or paste a real message to test parsing and queue execution.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        smsText = "${randomCode}1 Confirmed. You have received Ksh50.00 from JOHN KAMAU 254712345678 on 7/12/26 at 10:42 AM."
-                    },
-                    label = { Text("Ksh 50 Standard") }
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        smsText = "${randomCode}2 Confirmed. on 7/12/26 at 11:05 AM. Ksh99.00 received from 254722987654 MARY WANJIKU."
-                    },
-                    label = { Text("Ksh 99 Till") }
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        smsText = "${randomCode}3 Confirmed. You have received Ksh250.00 from PETER OTIENO 254712***678 on 7/12/26 at 11:10 AM."
-                    },
-                    label = { Text("Masked #") }
-                )
-            }
-
-            OutlinedTextField(
-                value = smsText,
-                onValueChange = { smsText = it },
-                label = { Text("Raw M-Pesa SMS") },
-                minLines = 3,
-                maxLines = 5,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("test_sms_input")
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Dry-Run Safe Mode",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Switch(checked = isDryRun, onCheckedChange = onToggleDryRun)
-            }
-
-            Button(
-                onClick = { onSubmit(smsText) },
-                enabled = smsText.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("submit_test_sms_button")
-            ) {
-                Text(if (isDryRun) "Queue Dry-Run Test" else "Queue Live USSD Purchase")
-            }
         }
     }
 }

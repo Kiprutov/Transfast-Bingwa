@@ -73,7 +73,34 @@ class UssdAutomationEngine(
                 "Recovered $recovered interrupted order(s) back into retry queue."
             )
         }
+        // Catch up any M-Pesa SMS that arrived in the last 10 minutes before service start
+        syncRecentInboxMessages(withinLastMillis = 10 * 60_000L)
         triggerQueueProcessing()
+    }
+
+    suspend fun syncRecentInboxMessages(withinLastMillis: Long = 30 * 60_000L): Int {
+        val settings = settingsRepository.getCurrentSettings()
+        val recentSms = SmsInboxScanner.readRecentInboxMessages(context, withinLastMillis)
+        var newlyQueued = 0
+        for (sms in recentSms.reversed()) {
+            if (!MpesaMessageParser.isAllowedSender(sms.sender, settings.allowedSenders)) continue
+            val parsed = MpesaMessageParser.parseIncomingPayment(sms.body) ?: continue
+            if (repository.findOrderByMpesaCode(parsed.mpesaCode) != null) continue
+            val id = handleIncomingRawMessage(
+                rawMessage = sms.body,
+                sourceChannel = "INBOX_SYNC",
+                sender = sms.sender
+            )
+            if (id != null) newlyQueued++
+        }
+        if (newlyQueued > 0) {
+            repository.log(
+                LogLevel.INFO,
+                "INBOX",
+                "Recovered $newlyQueued missed M-Pesa payment(s) from SMS inbox."
+            )
+        }
+        return newlyQueued
     }
 
     suspend fun handleIncomingRawMessage(
@@ -90,11 +117,6 @@ class UssdAutomationEngine(
         val parsed = MpesaMessageParser.parseIncomingPayment(rawMessage) ?: return null
         val existing = repository.findOrderByMpesaCode(parsed.mpesaCode)
         if (existing != null) {
-            repository.log(
-                LogLevel.INFO,
-                "DEDUP",
-                "Ignored duplicate M-Pesa ${parsed.mpesaCode} from $sourceChannel."
-            )
             return existing.id
         }
 
@@ -117,7 +139,7 @@ class UssdAutomationEngine(
             ussdStepsSnapshot = rule?.ussdStepSequence ?: "",
             status = initialStatus,
             maxAttempts = settings.maxAutoRetries + 1,
-            isDryRun = settings.dryRunMode,
+            isDryRun = false,
             errorReason = when (initialStatus) {
                 OrderStatus.UNMATCHED_AMOUNT -> "No active bundle rule matches Ksh ${parsed.amountKes}"
                 OrderStatus.NEEDS_PHONE -> "Customer phone masked/missing in M-Pesa SMS"
@@ -136,7 +158,7 @@ class UssdAutomationEngine(
                     "Queued ${parsed.mpesaCode}: Ksh ${parsed.amountKes} (${rule?.bundleName}) -> ${parsed.customerPhone}",
                     insertedId
                 )
-                if (settings.serviceEnabled || sourceChannel == "MANUAL_TEST") {
+                if (settings.serviceEnabled) {
                     triggerQueueProcessing()
                 }
             }
@@ -198,7 +220,7 @@ class UssdAutomationEngine(
                 errorReason = if (newStatus == OrderStatus.QUEUED) "" else existing.errorReason
             )
         )
-        repository.log(LogLevel.INFO, "RETRY", "Manual retry queued for ${existing.mpesaCode}", orderId)
+        repository.log(LogLevel.INFO, "RETRY", "Retry queued for ${existing.mpesaCode}", orderId)
         triggerQueueProcessing()
     }
 
@@ -227,36 +249,30 @@ class UssdAutomationEngine(
                 val nextOrder = repository.findNextExecutableOrder(now) ?: break
                 val settings = settingsRepository.getCurrentSettings()
 
-                if (!settings.serviceEnabled && nextOrder.sourceChannel != "MANUAL_TEST") {
+                if (!settings.serviceEnabled) {
                     break
                 }
 
-                // Check radio / airplane / SIM readiness before consuming an attempt
-                if (!nextOrder.isDryRun && !settings.dryRunMode) {
-                    if (isAirplaneModeOn() || !checkSimReady()) {
-                        val reason = if (isAirplaneModeOn()) "Airplane mode is ON" else "Safaricom SIM not ready"
-                        repository.updateOrder(
-                            nextOrder.copy(
-                                status = OrderStatus.RETRY_WAITING,
-                                nextRetryAt = System.currentTimeMillis() + 15_000L,
-                                errorReason = "$reason — waiting for signal"
-                            )
+                if (isAirplaneModeOn() || !checkSimReady()) {
+                    val reason = if (isAirplaneModeOn()) "Airplane mode is ON" else "Safaricom SIM not ready"
+                    repository.updateOrder(
+                        nextOrder.copy(
+                            status = OrderStatus.RETRY_WAITING,
+                            nextRetryAt = System.currentTimeMillis() + 15_000L,
+                            errorReason = "$reason — waiting for signal"
                         )
-                        _health.value = _health.value.copy(
-                            simReady = checkSimReady(),
-                            airplaneModeOn = isAirplaneModeOn(),
-                            statusHeadline = reason
-                        )
-                        repository.log(LogLevel.WARNING, "WATCHDOG", "$reason; delaying ${nextOrder.mpesaCode}.", nextOrder.id)
-                        break
-                    }
+                    )
+                    _health.value = _health.value.copy(
+                        simReady = checkSimReady(),
+                        airplaneModeOn = isAirplaneModeOn(),
+                        statusHeadline = reason
+                    )
+                    repository.log(LogLevel.WARNING, "WATCHDOG", "$reason; delaying ${nextOrder.mpesaCode}.", nextOrder.id)
+                    break
                 }
 
                 executeSingleOrder(nextOrder, settings)
-
-                // Inter-USSD cooldown prevents carrier MMI collision
-                val cooldownMs = settings.interUssdCooldownSec * 1000L
-                delay(cooldownMs)
+                delay(settings.interUssdCooldownSec * 1000L)
             }
             _health.value = _health.value.copy(
                 isProcessingOrder = false,
@@ -293,38 +309,25 @@ class UssdAutomationEngine(
             .map { it.trim().replace("{PHONE}", order.customerPhone) }
             .filter { it.isNotEmpty() }
 
-        val effectiveDryRun = order.isDryRun || settings.dryRunMode
-        val result: UssdExecutionResult = if (effectiveDryRun) {
-            delay(1_600L)
-            val stepTrace = if (rule?.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
-                resolvedSteps.joinToString("")
-            } else {
-                "$baseCode → ${resolvedSteps.joinToString(" → ")}"
-            }
-            UssdExecutionResult.Success(
-                "[DRY-RUN] Simulated $stepTrace for ${order.customerPhone}. Confirmed ${order.matchedBundleName}."
+        val timeoutMs = settings.ussdTimeoutSec * 1000L
+        val result: UssdExecutionResult = if (rule?.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
+            val directCode = rawSequence.replace("{PHONE}", order.customerPhone)
+            UssdSessionCoordinator.executeDirectUssd(
+                context = context,
+                ussdCode = directCode,
+                targetSimSlot = settings.targetSimSlot,
+                timeoutMs = timeoutMs
             )
         } else {
-            val timeoutMs = settings.ussdTimeoutSec * 1000L
-            if (rule?.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
-                val directCode = rawSequence.replace("{PHONE}", order.customerPhone)
-                UssdSessionCoordinator.executeDirectUssd(
-                    context = context,
-                    ussdCode = directCode,
-                    targetSimSlot = settings.targetSimSlot,
-                    timeoutMs = timeoutMs
-                )
-            } else {
-                UssdSessionCoordinator.executeInteractiveUssd(
-                    context = context,
-                    orderId = order.id,
-                    baseCode = baseCode,
-                    steps = resolvedSteps,
-                    targetSimSlot = settings.targetSimSlot,
-                    autoDismissDialog = settings.autoDismissUssdDialog,
-                    timeoutMs = timeoutMs
-                )
-            }
+            UssdSessionCoordinator.executeInteractiveUssd(
+                context = context,
+                orderId = order.id,
+                baseCode = baseCode,
+                steps = resolvedSteps,
+                targetSimSlot = settings.targetSimSlot,
+                autoDismissDialog = settings.autoDismissUssdDialog,
+                timeoutMs = timeoutMs
+            )
         }
 
         when (result) {
@@ -336,7 +339,7 @@ class UssdAutomationEngine(
                         attemptCount = attempt,
                         lastUssdResponse = result.carrierMessage,
                         errorReason = "",
-                        isDryRun = effectiveDryRun,
+                        isDryRun = false,
                         completedAt = now
                     )
                 )
@@ -359,7 +362,7 @@ class UssdAutomationEngine(
                             attemptCount = attempt,
                             nextRetryAt = retryAt,
                             lastUssdResponse = result.carrierMessage,
-                            errorReason = "${result.reason} (Retry #$attempt scheduled in ${backoffSec}s)"
+                            errorReason = "${result.reason} (Retry #$attempt in ${backoffSec}s)"
                         )
                     )
                     repository.log(
@@ -368,7 +371,6 @@ class UssdAutomationEngine(
                         "${order.mpesaCode} attempt $attempt failed (${result.reason}). Retrying in ${backoffSec}s.",
                         order.id
                     )
-                    // Schedule wake-up after backoff
                     scope.launch {
                         delay(backoffSec * 1000L + 500L)
                         triggerQueueProcessing()

@@ -3,6 +3,11 @@ package com.example.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -302,6 +307,77 @@ fun MpesaMessagesScreen(
                             Text("Grant SMS Access")
                         }
                     }
+                }
+            }
+        } else if (isLoading && messages.isEmpty()) {
+            val shimmerTransition = rememberInfiniteTransition(label = "sms_skeleton")
+            val shimmerAlpha by shimmerTransition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 0.8f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(700),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "sms_skeleton_alpha"
+            )
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(6) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(bingwaColors.subtleSurface.copy(alpha = shimmerAlpha))
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(140.dp)
+                                        .height(14.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(bingwaColors.subtleSurface.copy(alpha = shimmerAlpha))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(48.dp)
+                                        .height(12.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(bingwaColors.subtleSurface.copy(alpha = shimmerAlpha))
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(bingwaColors.subtleSurface.copy(alpha = shimmerAlpha))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.7f)
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(bingwaColors.subtleSurface.copy(alpha = shimmerAlpha))
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        color = bingwaColors.cardBorder,
+                        modifier = Modifier.padding(start = 68.dp)
+                    )
                 }
             }
         } else if (filteredMessages.isEmpty()) {

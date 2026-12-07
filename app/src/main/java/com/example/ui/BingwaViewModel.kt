@@ -74,6 +74,7 @@ data class BingwaUiState(
     val logs: List<AutomationLogEntity> = emptyList(),
     val mpesaInboxMessages: List<InboxSmsRecord> = emptyList(),
     val isLoadingMpesaMessages: Boolean = false,
+    val isInitialLoading: Boolean = false,
     val metrics: DashboardMetrics = DashboardMetrics(),
     val toastMessage: String? = null
 )
@@ -142,13 +143,17 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
             logs = logs,
             mpesaInboxMessages = messages,
             isLoadingMpesaMessages = loading,
+            isInitialLoading = false,
             metrics = computeMetrics(orders, queue),
             toastMessage = toast
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = BingwaUiState(permissions = readPermissionStatus(application))
+        initialValue = BingwaUiState(
+            permissions = readPermissionStatus(application),
+            isInitialLoading = true
+        )
     )
 
     fun refreshPermissions() {

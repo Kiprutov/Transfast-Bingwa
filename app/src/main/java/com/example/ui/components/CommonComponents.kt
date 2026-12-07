@@ -1,9 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,10 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -27,8 +31,6 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -49,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,7 +70,82 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun OrderStatusBadge(status: OrderStatus, isDryRun: Boolean) {
+fun CrispCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.medium,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val bingwaColors = LocalBingwaColors.current
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, bingwaColors.cardBorder),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+fun SegmentedPillTabs(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bingwaColors = LocalBingwaColors.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, bingwaColors.cardBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tabs.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                val bg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    label = "seg_bg"
+                )
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(index) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = bg,
+                    shadowElevation = if (selected) 1.dp else 0.dp
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrderStatusBadge(status: OrderStatus, isDryRun: Boolean = false) {
     val bingwaColors = LocalBingwaColors.current
     val (label, containerColor, contentColor) = when (status) {
         OrderStatus.FULFILLED -> Triple(
@@ -132,14 +211,9 @@ fun PurchaseOrderCard(
     modifier: Modifier = Modifier
 ) {
     var showPhoneFixDialog by remember { mutableStateOf(false) }
+    val bingwaColors = LocalBingwaColors.current
 
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
+    CrispCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -148,7 +222,7 @@ fun PurchaseOrderCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatusCircleIcon(order.status)
                     Column {
@@ -156,11 +230,12 @@ fun PurchaseOrderCard(
                             text = order.mpesaCode,
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
                             )
                         )
                         Text(
-                            text = "${formatTimestamp(order.createdAt)} • via ${order.sourceChannel}",
+                            text = "${formatTimestamp(order.createdAt)} • ${order.sourceChannel.replace("_", " ")}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -171,55 +246,60 @@ fun PurchaseOrderCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = bingwaColors.subtleSurface,
+                border = BorderStroke(1.dp, bingwaColors.cardBorder)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = order.matchedBundleName.ifBlank { "Unmatched Bundle" },
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.PhoneAndroid,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (order.customerPhone.isNotBlank()) {
-                                "${order.customerPhone} • ${order.customerName}"
-                            } else {
-                                "Number masked (${order.customerName})"
-                            },
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = JetBrainsMonoFamily
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = order.matchedBundleName.ifBlank { "Unmatched Bundle" },
+                            style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.PhoneAndroid,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (order.customerPhone.isNotBlank()) {
+                                    "${order.customerPhone} • ${order.customerName}"
+                                } else {
+                                    "Number masked (${order.customerName})"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ksh ${order.amountKes}",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Ksh ${order.amountKes}",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
 
             val detailNote = when {
@@ -342,7 +422,7 @@ private fun StatusCircleIcon(status: OrderStatus) {
             imageVector = icon,
             contentDescription = status.name,
             tint = tint,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -416,7 +496,10 @@ fun BuyForNumberBottomSheet(
     val normalizedPhone = MpesaMessageParser.normalizeKenyanPhone(phoneInput)
     val selectedRule = activeRules.firstOrNull { it.id == selectedRuleId }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -429,7 +512,7 @@ fun BuyForNumberBottomSheet(
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                text = "Send a Safaricom *180*5# bundle directly to any recipient number.",
+                text = "Dispatch a Safaricom *180*5# bundle directly to any recipient.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -442,11 +525,12 @@ fun BuyForNumberBottomSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 isError = phoneInput.isNotBlank() && normalizedPhone == null,
                 supportingText = if (phoneInput.isNotBlank() && normalizedPhone == null) {
-                    { Text("Enter a valid 10-digit Kenyan Safaricom number") }
+                    { Text("Enter a valid 10-digit Safaricom number") }
                 } else if (normalizedPhone != null) {
-                    { Text("Normalized: $normalizedPhone") }
+                    { Text("Ready: $normalizedPhone") }
                 } else null,
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("buy_for_number_phone_input")
@@ -458,6 +542,7 @@ fun BuyForNumberBottomSheet(
                 label = { Text("Customer Name / Note (Optional)") },
                 placeholder = { Text("Direct Sale") },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -499,14 +584,14 @@ fun BuyForNumberBottomSheet(
                     "${selectedRule.ussdBaseCode} → ${selectedRule.ussdStepSequence.replace("{PHONE}", previewPhone).replace(",", " → ")}"
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = trace,
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -518,8 +603,10 @@ fun BuyForNumberBottomSheet(
                     }
                 },
                 enabled = normalizedPhone != null && selectedRule != null,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(50.dp)
                     .testTag("confirm_buy_for_number_button")
             ) {
                 Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))

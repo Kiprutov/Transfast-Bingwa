@@ -18,8 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -30,10 +31,9 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.AutomationSettings
 import com.example.ui.PermissionHealthStatus
+import com.example.ui.components.CrispCard
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalBingwaColors
 import kotlin.math.roundToInt
@@ -75,6 +77,7 @@ fun SetupHealthScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val bingwaColors = LocalBingwaColors.current
 
     val smsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -94,7 +97,7 @@ fun SetupHealthScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -103,125 +106,114 @@ fun SetupHealthScreen(
 
         item {
             Text(
-                text = "Required Permissions & Uptime Guards",
+                text = "Permissions & Uptime Guards",
                 style = MaterialTheme.typography.titleMedium
             )
         }
 
         item {
-            PermissionGuardCard(
-                icon = Icons.Rounded.Sms,
-                title = "M-Pesa SMS Access",
-                description = "Reads incoming M-Pesa confirmation SMS instantly in the background.",
-                granted = permissions.smsGranted,
-                actionLabel = "Grant SMS",
-                testTag = "grant_sms_button",
-                onAction = {
-                    smsLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.RECEIVE_SMS,
-                            Manifest.permission.READ_SMS
-                        )
-                    )
-                }
-            )
-        }
-
-        item {
-            PermissionGuardCard(
-                icon = Icons.Rounded.PhoneInTalk,
-                title = "Phone & Dual-SIM USSD",
-                description = "Required to dial *180*5# and select the Safaricom SIM slot.",
-                granted = permissions.phoneGranted,
-                actionLabel = "Grant Phone",
-                testTag = "grant_phone_button",
-                onAction = {
-                    phoneLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.CALL_PHONE,
-                            Manifest.permission.READ_PHONE_STATE
-                        )
-                    )
-                }
-            )
-        }
-
-        item {
-            PermissionGuardCard(
-                icon = Icons.Rounded.TouchApp,
-                title = "USSD Menu Auto-Responder",
-                description = "Automates multi-step *180*5# menus & detects Safaricom responses.",
-                granted = permissions.accessibilityEnabled,
-                actionLabel = "Open Accessibility",
-                testTag = "open_accessibility_button",
-                onAction = {
-                    safeStartActivity(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }
-            )
-        }
-
-        item {
-            PermissionGuardCard(
-                icon = Icons.Rounded.NotificationsActive,
-                title = "Backup Notification Reader",
-                description = "Fallback listener if SMS broadcast is delayed by OEM battery savers.",
-                granted = permissions.notificationListenerEnabled,
-                actionLabel = "Enable Listener",
-                testTag = "open_notif_listener_button",
-                onAction = {
-                    safeStartActivity(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }
-            )
-        }
-
-        item {
-            PermissionGuardCard(
-                icon = Icons.Rounded.BatteryChargingFull,
-                title = "Unrestricted Battery Uptime",
-                description = "Exempts Bingwa Sokoni from Android Doze so background queue stays online 24/7.",
-                granted = permissions.batteryOptimizationIgnored,
-                actionLabel = "Allow Unrestricted",
-                testTag = "battery_exempt_button",
-                onAction = {
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = Uri.parse("package:${context.packageName}")
-                    }
-                    if (!safeStartActivity(context, intent)) {
-                        safeStartActivity(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                    }
-                }
-            )
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            item {
-                PermissionGuardCard(
-                    icon = Icons.Rounded.Security,
-                    title = "Service & Alert Notifications",
-                    description = "Keeps the foreground service sticky and alerts you on failed orders.",
-                    granted = permissions.notificationsGranted,
-                    actionLabel = "Allow Alerts",
-                    testTag = "grant_notif_button",
+            CrispCard(modifier = Modifier.fillMaxWidth()) {
+                PermissionGuardRow(
+                    icon = Icons.Rounded.Sms,
+                    title = "M-Pesa SMS Access",
+                    description = "Reads incoming M-Pesa confirmations in the background.",
+                    granted = permissions.smsGranted,
+                    actionLabel = "Grant",
+                    testTag = "grant_sms_button",
                     onAction = {
-                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        smsLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.RECEIVE_SMS,
+                                Manifest.permission.READ_SMS
+                            )
+                        )
                     }
                 )
+                HorizontalDivider(color = bingwaColors.cardBorder)
+                PermissionGuardRow(
+                    icon = Icons.Rounded.PhoneInTalk,
+                    title = "Phone & Dual-SIM USSD",
+                    description = "Dials *180*5# on your selected Safaricom SIM slot.",
+                    granted = permissions.phoneGranted,
+                    actionLabel = "Grant",
+                    testTag = "grant_phone_button",
+                    onAction = {
+                        phoneLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.CALL_PHONE,
+                                Manifest.permission.READ_PHONE_STATE
+                            )
+                        )
+                    }
+                )
+                HorizontalDivider(color = bingwaColors.cardBorder)
+                PermissionGuardRow(
+                    icon = Icons.Rounded.TouchApp,
+                    title = "USSD Menu Auto-Responder",
+                    description = "Navigates multi-step *180*5# dialogs & captures responses.",
+                    granted = permissions.accessibilityEnabled,
+                    actionLabel = "Enable",
+                    testTag = "open_accessibility_button",
+                    onAction = {
+                        safeStartActivity(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                )
+                HorizontalDivider(color = bingwaColors.cardBorder)
+                PermissionGuardRow(
+                    icon = Icons.Rounded.NotificationsActive,
+                    title = "Backup Notification Reader",
+                    description = "Fallback reader if OEM battery savers delay SMS broadcasts.",
+                    granted = permissions.notificationListenerEnabled,
+                    actionLabel = "Enable",
+                    testTag = "open_notif_listener_button",
+                    onAction = {
+                        safeStartActivity(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                )
+                HorizontalDivider(color = bingwaColors.cardBorder)
+                PermissionGuardRow(
+                    icon = Icons.Rounded.BatteryChargingFull,
+                    title = "Unrestricted Battery Uptime",
+                    description = "Prevents Android Doze from pausing background execution.",
+                    granted = permissions.batteryOptimizationIgnored,
+                    actionLabel = "Allow",
+                    testTag = "battery_exempt_button",
+                    onAction = {
+                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:${context.packageName}")
+                        }
+                        if (!safeStartActivity(context, intent)) {
+                            safeStartActivity(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                    }
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    HorizontalDivider(color = bingwaColors.cardBorder)
+                    PermissionGuardRow(
+                        icon = Icons.Rounded.Security,
+                        title = "Service & Alert Notifications",
+                        description = "Keeps uptime status sticky and alerts on errors.",
+                        granted = permissions.notificationsGranted,
+                        actionLabel = "Allow",
+                        testTag = "grant_notif_button",
+                        onAction = {
+                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    )
+                }
             }
         }
 
         item {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "SIM & Carrier Error Resilience",
+                text = "SIM & Carrier Resilience",
                 style = MaterialTheme.typography.titleMedium
             )
         }
 
         item {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            CrispCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -269,6 +261,8 @@ fun SetupHealthScreen(
                         onValueChange = { onSetUssdTimeoutSec(it.roundToInt()) }
                     )
 
+                    HorizontalDivider(color = bingwaColors.cardBorder)
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -296,7 +290,7 @@ fun SetupHealthScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Auto-Dismiss USSD Dialog", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "Closes completed carrier popups so the next queued order runs cleanly.",
+                                "Closes completed carrier popups before the next order.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -307,19 +301,23 @@ fun SetupHealthScreen(
                         )
                     }
 
+                    HorizontalDivider(color = bingwaColors.cardBorder)
+
                     OutlinedTextField(
                         value = sendersDraft,
                         onValueChange = { sendersDraft = it },
-                        label = { Text("Allowed M-Pesa Sender IDs (comma-separated)") },
+                        label = { Text("Allowed M-Pesa Sender IDs") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     Button(
                         onClick = { onSetAllowedSenders(sendersDraft) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("Save Sender Filter")
+                        Text("Save Filter")
                     }
                 }
             }
@@ -331,10 +329,7 @@ fun SetupHealthScreen(
 private fun ReadinessBanner(permissions: PermissionHealthStatus) {
     val bingwaColors = LocalBingwaColors.current
     val progress = permissions.readinessCount / 6f
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    CrispCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -352,20 +347,26 @@ private fun ReadinessBanner(permissions: PermissionHealthStatus) {
                     text = "${permissions.readinessCount}/6 Active",
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
                     color = if (permissions.readinessCount >= 5) bingwaColors.success else bingwaColors.warning
                 )
             }
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth()
+                color = if (permissions.readinessCount >= 5) bingwaColors.success else bingwaColors.warning,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
             )
             Text(
                 text = if (permissions.readinessCount == 6) {
-                    "All uptime guards, dual M-Pesa channels, and USSD automation services are armed."
+                    "All uptime guards, dual M-Pesa channels, and USSD services are armed."
                 } else {
-                    "Enable the remaining guards below to minimize missed M-Pesa messages and USSD failures."
+                    "Enable the remaining guards below to eliminate missed SMS and USSD drops."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -375,7 +376,7 @@ private fun ReadinessBanner(permissions: PermissionHealthStatus) {
 }
 
 @Composable
-private fun PermissionGuardCard(
+private fun PermissionGuardRow(
     icon: ImageVector,
     title: String,
     description: String,
@@ -385,50 +386,44 @@ private fun PermissionGuardCard(
     onAction: () -> Unit
 ) {
     val bingwaColors = LocalBingwaColors.current
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (granted) bingwaColors.success else bingwaColors.warning,
-                modifier = Modifier.size(28.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(title, style = MaterialTheme.typography.titleSmall)
-                    Icon(
-                        imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
-                        contentDescription = if (granted) "Granted" else "Needs action",
-                        tint = if (granted) bingwaColors.success else bingwaColors.warning,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (granted) bingwaColors.success else bingwaColors.warning,
+            modifier = Modifier.size(24.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Icon(
+                    imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                    contentDescription = if (granted) "Granted" else "Needs action",
+                    tint = if (granted) bingwaColors.success else bingwaColors.warning,
+                    modifier = Modifier.size(15.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            FilledTonalButton(
-                onClick = onAction,
-                modifier = Modifier.testTag(testTag)
-            ) {
-                Text(if (granted) "Review" else actionLabel)
-            }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        FilledTonalButton(
+            onClick = onAction,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.testTag(testTag)
+        ) {
+            Text(if (granted) "Review" else actionLabel)
         }
     }
 }
@@ -451,7 +446,8 @@ private fun TuningSliderRow(
                 text = valueText,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
                 ),
                 color = MaterialTheme.colorScheme.primary
             )

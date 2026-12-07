@@ -22,7 +22,9 @@ data class BingwaSemanticColors(
     val onWarning: Color,
     val warningContainer: Color,
     val heroStart: Color,
-    val heroEnd: Color
+    val heroEnd: Color,
+    val cardBorder: Color,
+    val subtleSurface: Color
 )
 
 val LocalBingwaColors = staticCompositionLocalOf {
@@ -34,7 +36,9 @@ val LocalBingwaColors = staticCompositionLocalOf {
         onWarning = Color(0xFF1F1600),
         warningContainer = AmberContainerLight,
         heroStart = EmeraldDeep,
-        heroEnd = EmeraldPrimary
+        heroEnd = EmeraldPrimary,
+        cardBorder = LightOutlineSubtle,
+        subtleSurface = LightSurfaceElevated
     )
 }
 
@@ -45,9 +49,9 @@ private val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFA7F3D0),
     secondary = TealLight,
     onSecondary = Color(0xFF00201D),
-    secondaryContainer = Color(0xFF134E4A),
+    secondaryContainer = Color(0xFF0F3D39),
     onSecondaryContainer = Color(0xFF99F6E4),
-    tertiary = AmberWarning,
+    tertiary = AmberBright,
     onTertiary = Color(0xFF291800),
     background = DarkBackground,
     onBackground = DarkOnSurface,
@@ -56,6 +60,7 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
     outline = DarkOutline,
+    outlineVariant = DarkOutlineSubtle,
     error = CrimsonBright,
     onError = Color(0xFF450A0A),
     errorContainer = CrimsonContainerDark,
@@ -69,7 +74,7 @@ private val LightColorScheme = lightColorScheme(
     onPrimaryContainer = Color(0xFF022C17),
     secondary = TealSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCCFBF1),
+    secondaryContainer = Color(0xFFD5F5F1),
     onSecondaryContainer = Color(0xFF042F2E),
     tertiary = AmberWarning,
     onTertiary = Color(0xFF261700),
@@ -80,6 +85,7 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
     outline = LightOutline,
+    outlineVariant = LightOutlineSubtle,
     error = CrimsonError,
     onError = Color.White,
     errorContainer = CrimsonContainerLight,
@@ -87,10 +93,10 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val BingwaShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable
@@ -101,25 +107,29 @@ fun BingwaAutoTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val semanticColors = if (darkTheme) {
         BingwaSemanticColors(
-            success = EmeraldBright,
+            success = EmeraldNeon,
             onSuccess = Color(0xFF002110),
             successContainer = EmeraldContainerDark,
-            warning = AmberWarning,
+            warning = AmberBright,
             onWarning = Color(0xFF1F1600),
             warningContainer = AmberContainerDark,
-            heroStart = Color(0xFF043D24),
-            heroEnd = Color(0xFF075935)
+            heroStart = Color(0xFF04321E),
+            heroEnd = Color(0xFF075935),
+            cardBorder = DarkOutlineSubtle,
+            subtleSurface = DarkSurfaceElevated
         )
     } else {
         BingwaSemanticColors(
-            success = EmeraldPrimary,
+            success = EmeraldVibrant,
             onSuccess = Color.White,
             successContainer = EmeraldContainerLight,
             warning = AmberWarning,
             onWarning = Color(0xFF1F1600),
             warningContainer = AmberContainerLight,
             heroStart = EmeraldDeep,
-            heroEnd = EmeraldPrimary
+            heroEnd = EmeraldPrimary,
+            cardBorder = LightOutlineSubtle,
+            subtleSurface = LightSurfaceElevated
         )
     }
 

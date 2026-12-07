@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -32,13 +35,12 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,14 +56,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.BingwaUiState
 import com.example.ui.components.BuyForNumberBottomSheet
+import com.example.ui.components.CrispCard
 import com.example.ui.components.PurchaseOrderCard
 import com.example.ui.components.formatUptime
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -95,10 +102,10 @@ fun DashboardScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Minimal Live Uptime Control Card
+        // 1. Flagship Live Telemetry Hero Card
         item {
             UptimeHeroCard(
                 isRunning = isRunning,
@@ -114,7 +121,60 @@ fun DashboardScreen(
             )
         }
 
-        // 2. Compact Readiness Guards Strip
+        // 2. Signature Quick-Dispatch Tile ("Buy Bundle for a Number")
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable { showBuySheet = true }
+                    .testTag("open_buy_for_number_button"),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, bingwaColors.cardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Send,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Buy Bundle for a Number",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Direct *180*5# purchase for walk-in or cash orders",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // 3. Compact Uptime Guards Strip
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -147,53 +207,43 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Minimal Today's Telemetry
+        // 4. Precision KPI Telemetry Cards
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TelemetryTile(
+                TelemetryKpiCard(
                     title = "Fulfilled Today",
                     value = "${state.metrics.fulfilledToday}",
-                    subtitle = "${state.metrics.successRatePercent}% success",
+                    subtitle = "${state.metrics.successRatePercent}% success rate",
+                    icon = Icons.Rounded.TrendingUp,
                     accent = bingwaColors.success,
+                    progress = state.metrics.successRatePercent / 100f,
                     modifier = Modifier.weight(1f)
                 )
-                TelemetryTile(
+                TelemetryKpiCard(
                     title = "Revenue Today",
                     value = "Ksh ${state.metrics.revenueTodayKes}",
-                    subtitle = if (state.metrics.activeQueueCount > 0) {
-                        "${state.metrics.activeQueueCount} in queue"
-                    } else if (state.metrics.failedOrActionCount > 0) {
-                        "${state.metrics.failedOrActionCount} need attention"
-                    } else {
-                        "Queue clear"
+                    subtitle = when {
+                        state.metrics.activeQueueCount > 0 -> "${state.metrics.activeQueueCount} in queue"
+                        state.metrics.failedOrActionCount > 0 -> "${state.metrics.failedOrActionCount} need action"
+                        else -> "All clear"
                     },
+                    icon = Icons.Rounded.AccountBalanceWallet,
                     accent = MaterialTheme.colorScheme.primary,
+                    progress = null,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // Direct Buy for Number button
-        item {
-            FilledTonalButton(
-                onClick = { showBuySheet = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("open_buy_for_number_button")
-            ) {
-                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Buy Bundle for a Number")
-            }
-        }
-
-        // 4. Live Queue & Recent Orders Header
+        // 5. Live Queue & Recent Orders Header
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -216,7 +266,7 @@ fun DashboardScreen(
                     }
                     if (state.orders.isNotEmpty()) {
                         TextButton(onClick = onNavigateToOrders) {
-                            Text("All (${state.orders.size})")
+                            Text("View All")
                         }
                     }
                 }
@@ -231,31 +281,34 @@ fun DashboardScreen(
 
         if (previewOrders.isEmpty()) {
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                ) {
+                CrispCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Bolt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                         Text(
-                            text = "Listening for M-Pesa Payments",
+                            text = "Ready for M-Pesa Payments",
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = "Incoming M-Pesa confirmations will automatically queue and dial *180*5#.",
+                            text = "Incoming M-Pesa confirmations automatically queue and dial *180*5#.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -300,7 +353,7 @@ private fun UptimeHeroCard(
         initialValue = 0.35f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1100),
+            animation = tween(1050),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_alpha"
@@ -309,7 +362,7 @@ private fun UptimeHeroCard(
     val gradientColors = if (isRunning) {
         listOf(bingwaColors.heroStart, bingwaColors.heroEnd)
     } else {
-        listOf(Color(0xFF1F2A26), Color(0xFF2D3C36))
+        listOf(Color(0xFF15201C), Color(0xFF21312B))
     }
 
     Box(
@@ -317,38 +370,51 @@ private fun UptimeHeroCard(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .background(Brush.linearGradient(gradientColors))
+            .drawBehind {
+                val center = Offset(size.width * 0.92f, size.height * 0.18f)
+                val ringColor = Color.White.copy(alpha = if (isRunning) 0.08f else 0.04f)
+                drawCircle(color = ringColor, radius = 90.dp.toPx(), center = center, style = Stroke(width = 1.dp.toPx()))
+                drawCircle(color = ringColor, radius = 140.dp.toPx(), center = center, style = Stroke(width = 1.dp.toPx()))
+                drawCircle(color = ringColor, radius = 190.dp.toPx(), center = center, style = Stroke(width = 1.dp.toPx()))
+            }
             .padding(20.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    color = Color.White.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .alpha(if (isRunning) pulseAlpha else 1f)
-                            .clip(CircleShape)
-                            .background(if (isRunning) Color(0xFF4ADE80) else Color(0xFF9CA3AF))
-                    )
-                    Text(
-                        text = if (isRunning) "LIVE • *180*5#" else "STANDBY",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .alpha(if (isRunning) pulseAlpha else 1f)
+                                .clip(CircleShape)
+                                .background(if (isRunning) Color(0xFF4ADE80) else Color(0xFF9CA3AF))
+                        )
+                        Text(
+                            text = if (isRunning) "LIVE • *180*5#" else "STANDBY",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
                 }
 
                 Surface(
-                    color = Color.White.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(8.dp)
+                    color = Color.White.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -375,16 +441,19 @@ private fun UptimeHeroCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (airplaneMode) "Airplane Mode Active" else headline,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (isRunning) "Uptime $uptimeText" else "Tap Start for 24/7 automation",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                        color = Color.White.copy(alpha = 0.8f)
+                        text = if (isRunning) "UPTIME $uptimeText" else "Start background automation",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = Color.White.copy(alpha = 0.78f)
                     )
                 }
 
@@ -392,11 +461,14 @@ private fun UptimeHeroCard(
 
                 Button(
                     onClick = onToggleService,
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRunning) Color.White.copy(alpha = 0.2f) else Color(0xFF4ADE80),
+                        containerColor = if (isRunning) Color.White.copy(alpha = 0.22f) else Color(0xFF4ADE80),
                         contentColor = if (isRunning) Color.White else Color(0xFF022C17)
                     ),
-                    modifier = Modifier.testTag("toggle_service_button")
+                    modifier = Modifier
+                        .height(44.dp)
+                        .testTag("toggle_service_button")
                 ) {
                     Icon(
                         imageVector = if (isRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
@@ -404,7 +476,10 @@ private fun UptimeHeroCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isRunning) "Pause" else "Start")
+                    Text(
+                        text = if (isRunning) "Pause" else "Start",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
@@ -420,16 +495,18 @@ private fun GuardStatusPill(
 ) {
     val bingwaColors = LocalBingwaColors.current
     val bg by animateColorAsState(
-        targetValue = if (granted) bingwaColors.successContainer else bingwaColors.warningContainer,
+        targetValue = if (granted) MaterialTheme.colorScheme.surface else bingwaColors.warningContainer,
         label = "guard_bg"
     )
     val fg = if (granted) bingwaColors.success else bingwaColors.warning
+    val borderColor = if (granted) bingwaColors.cardBorder else bingwaColors.warning.copy(alpha = 0.35f)
 
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
         color = bg,
+        border = BorderStroke(1.dp, borderColor),
         shape = RoundedCornerShape(12.dp)
     ) {
         Row(
@@ -454,40 +531,73 @@ private fun GuardStatusPill(
 }
 
 @Composable
-private fun TelemetryTile(
+private fun TelemetryKpiCard(
     title: String,
     value: String,
     subtitle: String,
+    icon: ImageVector,
     accent: Color,
+    progress: Float?,
     modifier: Modifier = Modifier
 ) {
-    ElevatedCard(
-        modifier = modifier,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    CrispCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accent.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
                 ),
-                color = accent,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    color = accent,
+                    trackColor = accent.copy(alpha = 0.15f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                )
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

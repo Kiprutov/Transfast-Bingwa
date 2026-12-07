@@ -1,0 +1,69 @@
+workflows:
+  android-debug-workflow:
+    name: Bingwa Auto Debug Build & Test
+    max_build_duration: 30
+    instance_type: linux_x2
+    environment:
+      java: 17
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+        - pattern: master
+          include: true
+    scripts:
+      - name: Set Android SDK location
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+      - name: Restore debug keystore
+        script: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+      - name: Grant gradlew permissions
+        script: |
+          chmod +x gradlew
+      - name: Run unit tests
+        script: |
+          ./gradlew :app:testDebugUnitTest --tests com.example.MpesaParserAndUssdTest
+      - name: Build Debug APK
+        script: |
+          ./gradlew :app:assembleDebug
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
+
+  android-release-workflow:
+    name: Bingwa Auto Signed Release (APK & AAB)
+    max_build_duration: 30
+    instance_type: linux_x2
+    environment:
+      android_signing:
+        - bingwa_release_keystore
+      java: 17
+    scripts:
+      - name: Set Android SDK location
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+      - name: Configure release signing environment
+        script: |
+          export KEYSTORE_PATH="$CM_KEYSTORE_PATH"
+          export STORE_PASSWORD="$CM_KEYSTORE_PASSWORD"
+          export KEY_PASSWORD="$CM_KEY_PASSWORD"
+          echo "KEYSTORE_PATH=$CM_KEYSTORE_PATH" >> $CM_ENV
+          echo "STORE_PASSWORD=$CM_KEYSTORE_PASSWORD" >> $CM_ENV
+          echo "KEY_PASSWORD=$CM_KEY_PASSWORD" >> $CM_ENV
+      - name: Grant gradlew permissions
+        script: |
+          chmod +x gradlew
+      - name: Run unit tests
+        script: |
+          ./gradlew :app:testDebugUnitTest --tests com.example.MpesaParserAndUssdTest
+      - name: Build signed Release APK & AAB
+        script: |
+          ./gradlew :app:assembleRelease :app:bundleRelease
+    artifacts:
+      - app/build/outputs/apk/release/*.apk
+      - app/build/outputs/bundle/release/*.aab

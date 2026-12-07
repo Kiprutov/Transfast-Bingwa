@@ -111,4 +111,28 @@ class MpesaParserAndUssdTest {
         assertEquals("8,1,2,{PHONE},2", sms.first { it.priceKes == 10 }.ussdStepSequence)
         assertEquals("8,1,3,{PHONE},2", sms.first { it.priceKes == 20 }.ussdStepSequence)
     }
+
+    @Test
+    fun parsesPaybillAccountPhoneWhenPayerMasked() {
+        val sms = "UD88X1Y2Z3 Confirmed. on 7/12/26 at 1:20 PM. Ksh50.00 received from PETER OTIENO 254712***678. Account Number 0722111222."
+        val parsed = MpesaMessageParser.parseIncomingPayment(sms)
+
+        assertNotNull(parsed)
+        assertEquals("0722111222", parsed!!.customerPhone)
+        assertFalse(parsed.isPhoneMasked)
+    }
+
+    @Test
+    fun resolvesMaskedPhoneFromCustomerHistory() {
+        val known = listOf(
+            "0712345678" to "PETER OTIENO",
+            "0722987654" to "MARY WANJIKU"
+        )
+        val matched = MpesaMessageParser.matchMaskedPhoneFromHistory(
+            maskedPattern = "254712***678",
+            customerName = "PETER OTIENO",
+            knownContacts = known
+        )
+        assertEquals("0712345678", matched)
+    }
 }

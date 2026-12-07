@@ -2,6 +2,7 @@
     <string name="app_name">Bingwa Sokoni</string>
     <string name="nav_dashboard">Control</string>
     <string name="nav_bundles">Bundles</string>
+    <string name="nav_messages">M-Pesa</string>
     <string name="nav_logs">Orders</string>
     <string name="nav_setup">Setup</string>
     <string name="accessibility_service_label">Bingwa Sokoni USSD Responder</string>

@@ -43,10 +43,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -103,6 +105,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.ui.BingwaViewModel
 import com.example.ui.screens.BundlesScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.MpesaMessagesScreen
 import com.example.ui.screens.OrdersLogsScreen
 import com.example.ui.screens.SetupHealthScreen
 import com.example.ui.theme.BingwaAutoTheme
@@ -110,6 +113,7 @@ import com.example.ui.theme.LocalBingwaColors
 
 const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_BUNDLES = "bundles"
+const val ROUTE_MESSAGES = "messages"
 const val ROUTE_LOGS = "logs"
 const val ROUTE_SETUP = "setup"
 
@@ -123,6 +127,7 @@ private data class BingwaNavDestination(
 private val navDestinations = listOf(
     BingwaNavDestination(ROUTE_DASHBOARD, R.string.nav_dashboard, Icons.Rounded.Bolt, Icons.Outlined.Bolt),
     BingwaNavDestination(ROUTE_BUNDLES, R.string.nav_bundles, Icons.Rounded.GridView, Icons.Outlined.GridView),
+    BingwaNavDestination(ROUTE_MESSAGES, R.string.nav_messages, Icons.Rounded.Sms, Icons.Outlined.Sms),
     BingwaNavDestination(ROUTE_LOGS, R.string.nav_logs, Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong),
     BingwaNavDestination(ROUTE_SETUP, R.string.nav_setup, Icons.Rounded.Tune, Icons.Outlined.Tune)
 )
@@ -411,6 +416,17 @@ fun BingwaRootApp(
                             onDeleteRules = viewModel::deleteBundleRules,
                             onResetDefaults = viewModel::resetDefaultCatalog,
                             onBuyBundle = viewModel::buyBundleForNumber
+                        )
+                    }
+                    composable(ROUTE_MESSAGES) {
+                        MpesaMessagesScreen(
+                            messages = state.mpesaInboxMessages,
+                            orders = state.orders,
+                            smsPermissionGranted = state.permissions.smsGranted,
+                            isLoading = state.isLoadingMpesaMessages,
+                            onRefreshMessages = viewModel::refreshMpesaInboxMessages,
+                            onPermissionsChanged = viewModel::refreshPermissions,
+                            onFulfillSms = viewModel::fulfillFromMpesaSms
                         )
                     }
                     composable(ROUTE_LOGS) {

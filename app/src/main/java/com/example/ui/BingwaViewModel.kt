@@ -19,15 +19,19 @@ import com.example.data.BundleRuleEntity
 import com.example.data.OrderStatus
 import com.example.data.PurchaseOrderEntity
 import com.example.engine.EngineHealthSnapshot
+import com.example.engine.InboxSmsRecord
+import com.example.engine.SmsInboxScanner
 import com.example.engine.UssdSessionCoordinator
 import com.example.service.BingwaForegroundService
 import com.example.service.BingwaUssdAccessibilityService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 data class PermissionHealthStatus(
@@ -68,6 +72,8 @@ data class BingwaUiState(
     val orders: List<PurchaseOrderEntity> = emptyList(),
     val activeQueue: List<PurchaseOrderEntity> = emptyList(),
     val logs: List<AutomationLogEntity> = emptyList(),
+    val mpesaInboxMessages: List<InboxSmsRecord> = emptyList(),
+    val isLoadingMpesaMessages: Boolean = false,
     val metrics: DashboardMetrics = DashboardMetrics(),
     val toastMessage: String? = null
 )
@@ -81,6 +87,12 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
 
     private val permissionStatusFlow = MutableStateFlow(readPermissionStatus(application))
     private val toastMessageFlow = MutableStateFlow<String?>(null)
+    private val mpesaInboxFlow = MutableStateFlow<List<InboxSmsRecord>>(emptyList())
+    private val loadingMessagesFlow = MutableStateFlow(false)
+
+    init {
+        refreshMpesaInboxMessages()
+    }
 
     private val coreFlows = combine(
         settingsRepo.settingsFlow,
@@ -104,13 +116,22 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         Quad(rules, orders, queue, logs)
     }
 
+    private val inboxFlows = combine(
+        mpesaInboxFlow,
+        loadingMessagesFlow,
+        toastMessageFlow
+    ) { messages, loading, toast ->
+        Triple(messages, loading, toast)
+    }
+
     val uiState: StateFlow<BingwaUiState> = combine(
         coreFlows,
         dataFlows,
-        toastMessageFlow
-    ) { core, data, toast ->
+        inboxFlows
+    ) { core, data, inbox ->
         val (settings, health, perms) = core
         val (rules, orders, queue, logs) = data
+        val (messages, loading, toast) = inbox
         BingwaUiState(
             settings = settings,
             health = health,
@@ -119,6 +140,8 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
             orders = orders,
             activeQueue = queue,
             logs = logs,
+            mpesaInboxMessages = messages,
+            isLoadingMpesaMessages = loading,
             metrics = computeMetrics(orders, queue),
             toastMessage = toast
         )
@@ -129,7 +152,51 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
     )
 
     fun refreshPermissions() {
-        permissionStatusFlow.value = readPermissionStatus(app)
+        val perms = readPermissionStatus(app)
+        permissionStatusFlow.value = perms
+        if (perms.smsGranted) {
+            refreshMpesaInboxMessages()
+        }
+    }
+
+    fun refreshMpesaInboxMessages() {
+        viewModelScope.launch {
+            val perms = readPermissionStatus(app)
+            permissionStatusFlow.value = perms
+            if (!perms.smsGranted) {
+                mpesaInboxFlow.value = emptyList()
+                return@launch
+            }
+            loadingMessagesFlow.value = true
+            try {
+                val allowedSenders = settingsRepo.getCurrentSettings().allowedSenders
+                val messages = withContext(Dispatchers.IO) {
+                    SmsInboxScanner.readMpesaInboxMessages(
+                        context = app,
+                        allowedSendersCsv = allowedSenders
+                    )
+                }
+                mpesaInboxFlow.value = messages
+            } finally {
+                loadingMessagesFlow.value = false
+            }
+        }
+    }
+
+    fun fulfillFromMpesaSms(rawMessage: String, overridePhone: String? = null) {
+        viewModelScope.launch {
+            val perms = readPermissionStatus(app)
+            permissionStatusFlow.value = perms
+            if (!perms.phoneGranted) {
+                toastMessageFlow.value = "Grant Phone permission in Setup to dial USSD."
+                return@launch
+            }
+            val result = engine.fulfillFromMpesaSms(rawMessage, overridePhone)
+            toastMessageFlow.value = result.fold(
+                onSuccess = { "Order queued for fulfillment." },
+                onFailure = { it.message ?: "Unable to queue M-Pesa message." }
+            )
+        }
     }
 
     fun consumeToast() {

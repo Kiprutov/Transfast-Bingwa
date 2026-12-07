@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -123,16 +124,30 @@ class UssdAutomationEngine(
             return existing.id
         }
 
+        val resolvedFromHistory = if (parsed.customerPhone.isBlank() && parsed.maskedPhonePattern.isNotBlank()) {
+            val knownContacts = repository.allOrders.first()
+                .filter { it.customerPhone.isNotBlank() }
+                .map { it.customerPhone to it.customerName }
+            MpesaMessageParser.matchMaskedPhoneFromHistory(
+                maskedPattern = parsed.maskedPhonePattern,
+                customerName = parsed.customerName,
+                knownContacts = knownContacts
+            )
+        } else {
+            null
+        }
+        val effectivePhone = parsed.customerPhone.ifBlank { resolvedFromHistory.orEmpty() }
+
         val rule = repository.findActiveRuleByPrice(parsed.amountKes)
         val initialStatus = when {
             rule == null -> OrderStatus.UNMATCHED_AMOUNT
-            parsed.customerPhone.isBlank() -> OrderStatus.NEEDS_PHONE
+            effectivePhone.isBlank() -> OrderStatus.NEEDS_PHONE
             else -> OrderStatus.QUEUED
         }
 
         val order = PurchaseOrderEntity(
             mpesaCode = parsed.mpesaCode,
-            customerPhone = parsed.customerPhone,
+            customerPhone = effectivePhone,
             customerName = parsed.customerName,
             amountKes = parsed.amountKes,
             rawMessage = rawMessage,
@@ -155,10 +170,18 @@ class UssdAutomationEngine(
 
         when (initialStatus) {
             OrderStatus.QUEUED -> {
+                if (!resolvedFromHistory.isNullOrBlank()) {
+                    repository.log(
+                        LogLevel.INFO,
+                        "MASK_MATCH",
+                        "Auto-resolved masked ${parsed.maskedPhonePattern} (${parsed.customerName}) -> $resolvedFromHistory from order history.",
+                        insertedId
+                    )
+                }
                 repository.log(
                     LogLevel.INFO,
                     sourceChannel,
-                    "Queued ${parsed.mpesaCode}: Ksh ${parsed.amountKes} (${rule?.bundleName}) -> ${parsed.customerPhone}",
+                    "Queued ${parsed.mpesaCode}: Ksh ${parsed.amountKes} (${rule?.bundleName}) -> $effectivePhone",
                     insertedId
                 )
                 if (settings.serviceEnabled) {
@@ -235,6 +258,63 @@ class UssdAutomationEngine(
             LogLevel.INFO,
             "DIRECT_BUY",
             "Queued manual purchase $refCode: Ksh ${rule.priceKes} (${rule.bundleName}) -> $normalizedPhone",
+            insertedId
+        )
+        triggerQueueProcessing()
+        return Result.success(insertedId)
+    }
+
+    suspend fun fulfillFromMpesaSms(rawMessage: String, overridePhone: String? = null): Result<Long> {
+        val parsed = MpesaMessageParser.parseIncomingPayment(rawMessage)
+            ?: return Result.failure(IllegalArgumentException("This SMS is not an incoming M-Pesa payment."))
+        val existing = repository.findOrderByMpesaCode(parsed.mpesaCode)
+        val normalizedOverride = overridePhone?.takeIf { it.isNotBlank() }?.let {
+            MpesaMessageParser.normalizeKenyanPhone(it)
+                ?: return Result.failure(IllegalArgumentException("Enter a valid Kenyan phone number (07... or 01...)."))
+        }
+
+        if (existing != null) {
+            if (existing.status == OrderStatus.FULFILLED) {
+                return Result.failure(IllegalStateException("${parsed.mpesaCode} is already fulfilled."))
+            }
+            val targetPhone = normalizedOverride ?: existing.customerPhone
+            if (targetPhone.isBlank()) {
+                return Result.failure(IllegalArgumentException("Enter recipient phone number for masked SMS."))
+            }
+            retryOrder(existing.id, targetPhone)
+            return Result.success(existing.id)
+        }
+
+        val effectivePhone = normalizedOverride ?: parsed.customerPhone
+        if (effectivePhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("Enter recipient phone number for masked SMS."))
+        }
+        val rule = repository.findActiveRuleByPrice(parsed.amountKes)
+            ?: return Result.failure(IllegalStateException("No active bundle rule matches Ksh ${parsed.amountKes}."))
+
+        val settings = settingsRepository.getCurrentSettings()
+        val order = PurchaseOrderEntity(
+            mpesaCode = parsed.mpesaCode,
+            customerPhone = effectivePhone,
+            customerName = parsed.customerName,
+            amountKes = parsed.amountKes,
+            rawMessage = rawMessage,
+            sourceChannel = "MPESA_INBOX",
+            matchedRuleId = rule.id,
+            matchedBundleName = rule.bundleName,
+            ussdStepsSnapshot = rule.ussdStepSequence,
+            status = OrderStatus.QUEUED,
+            maxAttempts = settings.maxAutoRetries + 1,
+            isDryRun = false
+        )
+        val insertedId = repository.enqueueOrderIfUnique(order)
+        if (insertedId <= 0L) {
+            return Result.failure(IllegalStateException("Unable to queue ${parsed.mpesaCode}."))
+        }
+        repository.log(
+            LogLevel.INFO,
+            "MPESA_INBOX",
+            "Queued ${parsed.mpesaCode}: Ksh ${parsed.amountKes} (${rule.bundleName}) -> $effectivePhone",
             insertedId
         )
         triggerQueueProcessing()

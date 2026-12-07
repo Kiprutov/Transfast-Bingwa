@@ -16,27 +16,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -53,11 +65,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.BundleRuleEntity
 import com.example.data.OrderStatus
 import com.example.data.PurchaseOrderEntity
@@ -471,11 +486,96 @@ fun FixPhoneDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+fun bundleCategoryIcon(category: String): ImageVector = when {
+    category.equals("Patamore", ignoreCase = true) -> Icons.Rounded.VerifiedUser
+    category.equals("Minutes", ignoreCase = true) -> Icons.Rounded.PhoneInTalk
+    category.equals("SMS", ignoreCase = true) -> Icons.Rounded.Sms
+    category.equals("Combo", ignoreCase = true) -> Icons.Rounded.AutoAwesomeMosaic
+    else -> Icons.Rounded.Wifi
+}
+
 @Composable
-fun BuyForNumberBottomSheet(
+fun UssdFlowStepStrip(
+    baseCode: String,
+    stepSequence: String,
+    executionMode: UssdExecutionMode,
+    modifier: Modifier = Modifier
+) {
+    val bingwaColors = LocalBingwaColors.current
+    val tokens = remember(baseCode, stepSequence, executionMode) {
+        if (executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
+            listOf(stepSequence.trim().ifBlank { "*180*5#" })
+        } else {
+            val base = baseCode.trim().ifBlank { "*180*5#" }
+            val parts = stepSequence.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            listOf(base) + parts
+        }
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = bingwaColors.subtleSurface,
+        border = BorderStroke(1.dp, bingwaColors.cardBorder),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tokens.forEachIndexed { index, token ->
+                val isPhonePlaceholder = token.contains("{PHONE}")
+                Surface(
+                    color = when {
+                        index == 0 -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        isPhonePlaceholder -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            index == 0 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            isPhonePlaceholder -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
+                            else -> bingwaColors.cardBorder
+                        }
+                    ),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = token,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = when {
+                            index == 0 -> MaterialTheme.colorScheme.primary
+                            isPhonePlaceholder -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+                if (index < tokens.lastIndex) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BuyForNumberDialog(
     rules: List<BundleRuleEntity>,
     preselectedRuleId: Long? = null,
+    initialCategory: String = "All",
     onDismiss: () -> Unit,
     onConfirmPurchase: (phone: String, ruleId: Long, customerName: String) -> Unit
 ) {
@@ -483,10 +583,17 @@ fun BuyForNumberBottomSheet(
         val active = rules.filter { it.isActive }
         active.ifEmpty { rules }
     }
-    var selectedRuleId by remember(activeRules, preselectedRuleId) {
+    var bundleSearch by remember { mutableStateOf("") }
+    var selectedCat by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var selectedRuleId by remember(activeRules, preselectedRuleId, initialCategory) {
+        val preferredPool = if (initialCategory == "All") {
+            activeRules
+        } else {
+            activeRules.filter { it.category.equals(initialCategory, ignoreCase = true) }.ifEmpty { activeRules }
+        }
         mutableLongStateOf(
             preselectedRuleId?.takeIf { id -> activeRules.any { it.id == id } }
-                ?: activeRules.firstOrNull()?.id
+                ?: preferredPool.firstOrNull()?.id
                 ?: 0L
         )
     }
@@ -495,129 +602,383 @@ fun BuyForNumberBottomSheet(
 
     val normalizedPhone = MpesaMessageParser.normalizeKenyanPhone(phoneInput)
     val selectedRule = activeRules.firstOrNull { it.id == selectedRuleId }
+    val bingwaColors = LocalBingwaColors.current
 
-    ModalBottomSheet(
+    val filteredBundles = remember(activeRules, bundleSearch, selectedCat) {
+        activeRules.filter { rule ->
+            val catMatch = selectedCat == "All" || rule.category.equals(selectedCat, ignoreCase = true)
+            val queryMatch = bundleSearch.isBlank() ||
+                rule.bundleName.contains(bundleSearch, ignoreCase = true) ||
+                rule.priceKes.toString().contains(bundleSearch)
+            catMatch && queryMatch
+        }
+    }
+
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .widthIn(max = 520.dp)
+                .heightIn(max = 720.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, bingwaColors.cardBorder),
+            tonalElevation = 0.dp,
+            shadowElevation = 6.dp
         ) {
-            Text(
-                text = "Buy Bundle for Number",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(
-                text = "Dispatch a Safaricom *180*5# bundle directly to any recipient.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            OutlinedTextField(
-                value = phoneInput,
-                onValueChange = { phoneInput = it },
-                label = { Text("Recipient Phone") },
-                placeholder = { Text("0712345678 or 0112345678") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                isError = phoneInput.isNotBlank() && normalizedPhone == null,
-                supportingText = if (phoneInput.isNotBlank() && normalizedPhone == null) {
-                    { Text("Enter a valid 10-digit Safaricom number") }
-                } else if (normalizedPhone != null) {
-                    { Text("Ready: $normalizedPhone") }
-                } else null,
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("buy_for_number_phone_input")
-            )
-
-            OutlinedTextField(
-                value = noteInput,
-                onValueChange = { noteInput = it },
-                label = { Text("Customer Name / Note (Optional)") },
-                placeholder = { Text("Direct Sale") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text(
-                text = "Select Bundle",
-                style = MaterialTheme.typography.titleSmall
-            )
-
-            if (activeRules.isEmpty()) {
-                Text(
-                    text = "Add at least one bundle rule in the Bundles tab first.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    activeRules.forEach { rule ->
-                        FilterChip(
-                            selected = rule.id == selectedRuleId,
-                            onClick = { selectedRuleId = rule.id },
-                            label = {
-                                Text("Ksh ${rule.priceKes} • ${rule.bundleName}")
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (selectedCat.equals("Patamore", ignoreCase = true)) {
+                                Icons.Rounded.VerifiedUser
+                            } else {
+                                Icons.Rounded.PhoneAndroid
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (selectedCat.equals("Patamore", ignoreCase = true)) {
+                                "Buy Patamore (Okoa-OK)"
+                            } else {
+                                "Buy Bundle for Number"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Direct *180*5# purchase to any Safaricom line",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+
+                HorizontalDivider(color = bingwaColors.cardBorder)
+
+                // Scrollable Body
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = phoneInput,
+                        onValueChange = { phoneInput = it },
+                        label = { Text("Recipient Phone") },
+                        placeholder = { Text("0712345678 or 0112345678") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        isError = phoneInput.isNotBlank() && normalizedPhone == null,
+                        supportingText = if (phoneInput.isNotBlank() && normalizedPhone == null) {
+                            { Text("Enter a valid 10-digit Safaricom number") }
+                        } else if (normalizedPhone != null) {
+                            { Text("Ready: $normalizedPhone", color = bingwaColors.success) }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("buy_for_number_phone_input")
+                    )
+
+                    OutlinedTextField(
+                        value = noteInput,
+                        onValueChange = { noteInput = it },
+                        label = { Text("Customer Name / Note (Optional)") },
+                        placeholder = { Text("Walk-in / Cash Sale") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Select Bundle",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "${filteredBundles.size} available",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (activeRules.size > 4) {
+                        OutlinedTextField(
+                            value = bundleSearch,
+                            onValueChange = { bundleSearch = it },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = if (bundleSearch.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { bundleSearch = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            } else null,
+                            placeholder = { Text("Filter by Ksh or bundle...") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("All", "Patamore", "Data", "Minutes", "SMS", "Combo").forEach { cat ->
+                            FilterChip(
+                                selected = selectedCat == cat,
+                                onClick = { selectedCat = cat },
+                                leadingIcon = if (cat == "Patamore") {
+                                    { Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(15.dp)) }
+                                } else null,
+                                label = { Text(if (cat == "Patamore") "Patamore (Okoa-OK)" else cat) }
+                            )
+                        }
+                    }
+
+                    if (selectedCat.equals("Patamore", ignoreCase = true) ||
+                        selectedRule?.category.equals("Patamore", ignoreCase = true)
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Patamore delivers data to numbers even with an active Okoa Jahazi debt.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    }
+
+                    if (filteredBundles.isEmpty()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = bingwaColors.subtleSurface,
+                            border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                        ) {
+                            Text(
+                                text = if (activeRules.isEmpty()) {
+                                    "Add at least one bundle rule in the Bundles tab first."
+                                } else {
+                                    "No bundles match your filter."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            filteredBundles.forEach { rule ->
+                                val isSelected = rule.id == selectedRuleId
+                                val isPatamore = rule.category.equals("Patamore", ignoreCase = true)
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { selectedRuleId = rule.id },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    } else {
+                                        bingwaColors.subtleSurface
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            bingwaColors.cardBorder
+                                        }
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) {
+                                                Icons.Rounded.CheckCircle
+                                            } else {
+                                                Icons.Rounded.RadioButtonUnchecked
+                                            },
+                                            contentDescription = null,
+                                            tint = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Icon(
+                                            imageVector = bundleCategoryIcon(rule.category),
+                                            contentDescription = null,
+                                            tint = if (isPatamore) {
+                                                MaterialTheme.colorScheme.secondary
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = rule.bundleName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${rule.category} • ${if (rule.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) "Direct USSD" else rule.ussdBaseCode}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                if (isPatamore) {
+                                                    Surface(
+                                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                                        shape = RoundedCornerShape(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "OKOA-OK",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                            color = MaterialTheme.colorScheme.secondary,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Surface(
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = if (isSelected) null else BorderStroke(1.dp, bingwaColors.cardBorder)
+                                        ) {
+                                            Text(
+                                                text = "Ksh ${rule.priceKes}",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary
+                                                },
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (selectedRule != null) {
+                        val previewPhone = normalizedPhone ?: "{PHONE}"
+                        UssdFlowStepStrip(
+                            baseCode = selectedRule.ussdBaseCode,
+                            stepSequence = selectedRule.ussdStepSequence.replace("{PHONE}", previewPhone),
+                            executionMode = selectedRule.executionMode
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = bingwaColors.cardBorder)
+
+                // Footer
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            if (normalizedPhone != null && selectedRule != null) {
+                                onConfirmPurchase(normalizedPhone, selectedRule.id, noteInput)
+                            }
+                        },
+                        enabled = normalizedPhone != null && selectedRule != null,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("confirm_buy_for_number_button")
+                    ) {
+                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            if (selectedRule != null) {
+                                "Buy Ksh ${selectedRule.priceKes} Bundle"
+                            } else {
+                                "Buy Bundle"
                             }
                         )
                     }
                 }
-            }
-
-            if (selectedRule != null) {
-                val previewPhone = normalizedPhone ?: "{PHONE}"
-                val trace = if (selectedRule.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
-                    selectedRule.ussdStepSequence.replace("{PHONE}", previewPhone)
-                } else {
-                    "${selectedRule.ussdBaseCode} → ${selectedRule.ussdStepSequence.replace("{PHONE}", previewPhone).replace(",", " → ")}"
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = trace,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
-                }
-            }
-
-            Button(
-                onClick = {
-                    if (normalizedPhone != null && selectedRule != null) {
-                        onConfirmPurchase(normalizedPhone, selectedRule.id, noteInput)
-                    }
-                },
-                enabled = normalizedPhone != null && selectedRule != null,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("confirm_buy_for_number_button")
-            ) {
-                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    if (selectedRule != null) {
-                        "Buy Ksh ${selectedRule.priceKes} Bundle"
-                    } else {
-                        "Buy Bundle"
-                    }
-                )
             }
         }
     }

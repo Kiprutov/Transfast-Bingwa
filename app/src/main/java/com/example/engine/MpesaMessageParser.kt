@@ -79,6 +79,17 @@ object MpesaMessageParser {
         )
     }
 
+    private val AIRTIME_BALANCE_REGEX = Regex(
+        """(?i)(?:airtime\s+balance|current\s+balance|account\s+balance|balance|bal)\s*(?:is|:)?\s*(?:ksh\.?|kes\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
+    )
+
+    fun parseAirtimeBalanceKes(responseText: String): Double? {
+        val text = responseText.trim().replace(Regex("""\s+"""), " ")
+        if (text.isBlank()) return null
+        val match = AIRTIME_BALANCE_REGEX.find(text) ?: AMOUNT_REGEX.find(text) ?: return null
+        return match.groupValues[1].replace(",", "").toDoubleOrNull()
+    }
+
     fun normalizeKenyanPhone(input: String): String? {
         val digits = input.filter { it.isDigit() }
         return when {

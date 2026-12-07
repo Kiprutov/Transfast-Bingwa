@@ -180,7 +180,7 @@ fun BingwaRootApp(
                                     color = MaterialTheme.colorScheme.surface
                                 ) {
                                     Image(
-                                        painter = painterResource(R.drawable.ic_bingwa_logo_1796651753026),
+                                        painter = painterResource(R.drawable.ic_bingwa_phone_logo_1796657871408),
                                         contentDescription = stringResource(R.string.app_name),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
@@ -361,6 +361,7 @@ fun BingwaRootApp(
                             state = state,
                             onToggleService = viewModel::toggleService,
                             onSyncSms = viewModel::syncRecentMpesaSms,
+                            onCheckBalance = viewModel::checkAirtimeBalance,
                             onBuyBundle = viewModel::buyBundleForNumber,
                             onRetryOrder = viewModel::retryOrder,
                             onCancelOrder = viewModel::cancelOrder,
@@ -374,6 +375,8 @@ fun BingwaRootApp(
                             onSaveRule = viewModel::saveBundleRule,
                             onToggleRule = viewModel::toggleBundleRule,
                             onDeleteRule = viewModel::deleteBundleRule,
+                            onSetRulesActive = viewModel::setBundleRulesActive,
+                            onDeleteRules = viewModel::deleteBundleRules,
                             onResetDefaults = viewModel::resetDefaultCatalog,
                             onBuyBundle = viewModel::buyBundleForNumber
                         )
@@ -400,7 +403,8 @@ fun BingwaRootApp(
                             onSetUssdTimeoutSec = viewModel::setUssdTimeoutSec,
                             onSetAutoStartOnBoot = viewModel::setAutoStartOnBoot,
                             onSetAutoDismiss = viewModel::setAutoDismissUssdDialog,
-                            onSetAllowedSenders = viewModel::setAllowedSenders
+                            onSetAllowedSenders = viewModel::setAllowedSenders,
+                            onSetCommissionRatePercent = viewModel::setCommissionRatePercent
                         )
                     }
                 }

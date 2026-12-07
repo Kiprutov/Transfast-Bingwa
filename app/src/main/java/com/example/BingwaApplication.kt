@@ -39,6 +39,7 @@ class BingwaApplication : Application() {
         notifier.createChannels()
         appScope.launch {
             repository.ensureDefaultCatalog()
+            repository.ensurePatamorePresets(settingsRepository)
         }
     }
 }

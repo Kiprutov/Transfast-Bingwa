@@ -55,6 +55,8 @@ data class PermissionHealthStatus(
 data class DashboardMetrics(
     val fulfilledToday: Int = 0,
     val revenueTodayKes: Int = 0,
+    val commissionTodayKes: Double = 0.0,
+    val commissionTotalKes: Double = 0.0,
     val successRatePercent: Int = 100,
     val activeQueueCount: Int = 0,
     val failedOrActionCount: Int = 0
@@ -119,7 +121,7 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
             orders = orders,
             activeQueue = queue,
             logs = logs,
-            metrics = computeMetrics(orders, queue),
+            metrics = computeMetrics(orders, queue, settings.commissionRatePercent),
             toastMessage = toast
         )
     }.stateIn(
@@ -191,6 +193,22 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun checkAirtimeBalance() {
+        viewModelScope.launch {
+            val perms = readPermissionStatus(app)
+            permissionStatusFlow.value = perms
+            if (!perms.phoneGranted) {
+                toastMessageFlow.value = "Grant Phone permission in Setup to dial *144#."
+                return@launch
+            }
+            val result = engine.checkAirtimeBalance()
+            toastMessageFlow.value = result.fold(
+                onSuccess = { bal -> "Airtime Balance: Ksh ${"%.2f".format(bal)}" },
+                onFailure = { it.message ?: "Unable to check airtime balance." }
+            )
+        }
+    }
+
     fun retryOrder(orderId: Long, updatedPhone: String? = null) {
         viewModelScope.launch {
             engine.retryOrder(orderId, updatedPhone)
@@ -221,6 +239,26 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.deleteRule(ruleId)
             toastMessageFlow.value = "Bundle rule deleted."
+        }
+    }
+
+    fun setBundleRulesActive(rules: List<BundleRuleEntity>, active: Boolean) {
+        if (rules.isEmpty()) return
+        viewModelScope.launch {
+            rules.forEach { repository.toggleRuleActive(it, active) }
+            toastMessageFlow.value = if (active) {
+                "Enabled ${rules.size} bundle rule(s)."
+            } else {
+                "Paused ${rules.size} bundle rule(s)."
+            }
+        }
+    }
+
+    fun deleteBundleRules(ruleIds: Set<Long>) {
+        if (ruleIds.isEmpty()) return
+        viewModelScope.launch {
+            ruleIds.forEach { repository.deleteRule(it) }
+            toastMessageFlow.value = "Deleted ${ruleIds.size} bundle rule(s)."
         }
     }
 
@@ -266,13 +304,20 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setCommissionRatePercent(percent: Double) {
+        viewModelScope.launch {
+            settingsRepo.setCommissionRatePercent(percent)
+        }
+    }
+
     fun clearLogs() {
         viewModelScope.launch { repository.clearLogs() }
     }
 
     private fun computeMetrics(
         orders: List<PurchaseOrderEntity>,
-        queue: List<PurchaseOrderEntity>
+        queue: List<PurchaseOrderEntity>,
+        commissionRatePercent: Double
     ): DashboardMetrics {
         val startOfDay = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -283,20 +328,25 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
 
         val todayOrders = orders.filter { it.createdAt >= startOfDay }
         val fulfilledToday = todayOrders.filter { it.status == OrderStatus.FULFILLED }
+        val fulfilledAll = orders.filter { it.status == OrderStatus.FULFILLED }
         val completedCount = orders.count {
             it.status == OrderStatus.FULFILLED || it.status == OrderStatus.FAILED
         }
-        val fulfilledTotal = orders.count { it.status == OrderStatus.FULFILLED }
-        val rate = if (completedCount == 0) 100 else ((fulfilledTotal * 100f) / completedCount).toInt()
+        val rate = if (completedCount == 0) 100 else ((fulfilledAll.size * 100f) / completedCount).toInt()
         val actionNeeded = orders.count {
             it.status == OrderStatus.FAILED ||
                 it.status == OrderStatus.NEEDS_PHONE ||
                 it.status == OrderStatus.UNMATCHED_AMOUNT
         }
+        val revenueToday = fulfilledToday.sumOf { it.amountKes }
+        val revenueAll = fulfilledAll.sumOf { it.amountKes }
+        val factor = commissionRatePercent.coerceAtLeast(0.0) / 100.0
 
         return DashboardMetrics(
             fulfilledToday = fulfilledToday.size,
-            revenueTodayKes = fulfilledToday.sumOf { it.amountKes },
+            revenueTodayKes = revenueToday,
+            commissionTodayKes = revenueToday * factor,
+            commissionTotalKes = revenueAll * factor,
             successRatePercent = rate,
             activeQueueCount = queue.size,
             failedOrActionCount = actionNeeded

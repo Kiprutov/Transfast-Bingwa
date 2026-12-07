@@ -110,5 +110,44 @@ object DefaultBundleCatalog {
             executionMode = UssdExecutionMode.INTERACTIVE_MENU,
             sortOrder = 12
         )
+    ) + createPatamoreDefaults()
+
+    fun createPatamoreDefaults(): List<BundleRuleEntity> = listOf(
+        BundleRuleEntity(
+            priceKes = 22,
+            bundleName = "Patamore 250MB • 24Hr (Okoa-OK)",
+            category = "Patamore",
+            ussdBaseCode = "*180*5#",
+            ussdStepSequence = "6,1,{PHONE},1",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 20
+        ),
+        BundleRuleEntity(
+            priceKes = 52,
+            bundleName = "Patamore 1GB • 24Hr (Okoa-OK)",
+            category = "Patamore",
+            ussdBaseCode = "*180*5#",
+            ussdStepSequence = "6,2,{PHONE},1",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 21
+        ),
+        BundleRuleEntity(
+            priceKes = 102,
+            bundleName = "Patamore 2GB • 24Hr (Okoa-OK)",
+            category = "Patamore",
+            ussdBaseCode = "*180*5#",
+            ussdStepSequence = "6,3,{PHONE},1",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 22
+        ),
+        BundleRuleEntity(
+            priceKes = 255,
+            bundleName = "Patamore 3GB • 7 Days (Okoa-OK)",
+            category = "Patamore",
+            ussdBaseCode = "*180*5#",
+            ussdStepSequence = "6,4,{PHONE},1",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 23
+        )
     )
 }

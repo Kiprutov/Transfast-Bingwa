@@ -75,4 +75,23 @@ class MpesaParserAndUssdTest {
         )
         assertTrue(success is UssdExecutionResult.Success)
     }
+
+    @Test
+    fun parsesSafaricomAirtimeBalanceResponses() {
+        val msg1 = "Your airtime balance is Ksh 1,245.50. You have 0.00 Okoa Jahazi debt."
+        val msg2 = "Current Balance: KES 89.25. Bonus airtime 15.00"
+        val msg3 = "Airtime balance is 0.00"
+
+        assertEquals(1245.50, MpesaMessageParser.parseAirtimeBalanceKes(msg1)!!, 0.001)
+        assertEquals(89.25, MpesaMessageParser.parseAirtimeBalanceKes(msg2)!!, 0.001)
+        assertEquals(0.0, MpesaMessageParser.parseAirtimeBalanceKes(msg3)!!, 0.001)
+        assertNull(MpesaMessageParser.parseAirtimeBalanceKes("Invalid MMI code"))
+    }
+
+    @Test
+    fun includesPatamoreOkoaFriendlyBundlesInCatalog() {
+        val patamore = com.example.data.DefaultBundleCatalog.createPatamoreDefaults()
+        assertTrue(patamore.isNotEmpty())
+        assertTrue(patamore.all { it.category == "Patamore" && it.bundleName.contains("Okoa", ignoreCase = true) })
+    }
 }

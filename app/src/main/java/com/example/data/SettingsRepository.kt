@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -27,7 +28,12 @@ data class AutomationSettings(
     val autoDismissUssdDialog: Boolean = true,
     val allowedSenders: String = "MPESA,M-PESA,SAFARICOM",
     val defaultUssdRoot: String = "*180*5#",
-    val serviceStartedAtMillis: Long = 0L
+    val serviceStartedAtMillis: Long = 0L,
+    val commissionRatePercent: Double = 8.0,
+    val airtimeBalanceKes: Double? = null,
+    val balanceUpdatedAtMillis: Long = 0L,
+    val lastBalanceMessage: String = "",
+    val patamoreSeeded: Boolean = false
 )
 
 class SettingsRepository(private val context: Context) {
@@ -45,6 +51,11 @@ class SettingsRepository(private val context: Context) {
         val ALLOWED_SENDERS = stringPreferencesKey("allowed_senders")
         val DEFAULT_USSD_ROOT = stringPreferencesKey("default_ussd_root")
         val SERVICE_STARTED_AT = longPreferencesKey("service_started_at")
+        val COMMISSION_RATE_PERCENT = doublePreferencesKey("commission_rate_percent")
+        val AIRTIME_BALANCE_KES = doublePreferencesKey("airtime_balance_kes")
+        val BALANCE_UPDATED_AT = longPreferencesKey("balance_updated_at")
+        val LAST_BALANCE_MESSAGE = stringPreferencesKey("last_balance_message")
+        val PATAMORE_SEEDED = booleanPreferencesKey("patamore_seeded")
     }
 
     val settingsFlow: Flow<AutomationSettings> = context.settingsDataStore.data.map { prefs ->
@@ -60,7 +71,12 @@ class SettingsRepository(private val context: Context) {
             autoDismissUssdDialog = prefs[Keys.AUTO_DISMISS_USSD] ?: true,
             allowedSenders = prefs[Keys.ALLOWED_SENDERS] ?: "MPESA,M-PESA,SAFARICOM",
             defaultUssdRoot = prefs[Keys.DEFAULT_USSD_ROOT] ?: "*180*5#",
-            serviceStartedAtMillis = prefs[Keys.SERVICE_STARTED_AT] ?: 0L
+            serviceStartedAtMillis = prefs[Keys.SERVICE_STARTED_AT] ?: 0L,
+            commissionRatePercent = prefs[Keys.COMMISSION_RATE_PERCENT] ?: 8.0,
+            airtimeBalanceKes = prefs[Keys.AIRTIME_BALANCE_KES],
+            balanceUpdatedAtMillis = prefs[Keys.BALANCE_UPDATED_AT] ?: 0L,
+            lastBalanceMessage = prefs[Keys.LAST_BALANCE_MESSAGE] ?: "",
+            patamoreSeeded = prefs[Keys.PATAMORE_SEEDED] ?: false
         )
     }
 
@@ -111,5 +127,23 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAllowedSenders(senders: String) {
         context.settingsDataStore.edit { it[Keys.ALLOWED_SENDERS] = senders.trim() }
+    }
+
+    suspend fun setCommissionRatePercent(percent: Double) {
+        context.settingsDataStore.edit {
+            it[Keys.COMMISSION_RATE_PERCENT] = percent.coerceIn(0.0, 30.0)
+        }
+    }
+
+    suspend fun saveAirtimeBalance(balanceKes: Double, rawMessage: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.AIRTIME_BALANCE_KES] = balanceKes
+            prefs[Keys.BALANCE_UPDATED_AT] = System.currentTimeMillis()
+            prefs[Keys.LAST_BALANCE_MESSAGE] = rawMessage
+        }
+    }
+
+    suspend fun markPatamoreSeeded() {
+        context.settingsDataStore.edit { it[Keys.PATAMORE_SEEDED] = true }
     }
 }

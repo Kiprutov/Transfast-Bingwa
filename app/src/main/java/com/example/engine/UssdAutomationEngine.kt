@@ -25,6 +25,7 @@ import kotlin.math.pow
 data class EngineHealthSnapshot(
     val isServiceRunning: Boolean = false,
     val isProcessingOrder: Boolean = false,
+    val isCheckingBalance: Boolean = false,
     val activeOrderId: Long? = null,
     val lastHeartbeatAt: Long = 0L,
     val consecutiveFailures: Int = 0,
@@ -65,6 +66,7 @@ class UssdAutomationEngine(
 
     suspend fun initializeOnBootOrStart() {
         repository.ensureDefaultCatalog()
+        repository.ensurePatamorePresets(settingsRepository)
         val recovered = repository.recoverStuckProcessingOrders()
         if (recovered > 0) {
             repository.log(
@@ -277,6 +279,57 @@ class UssdAutomationEngine(
             )
         )
         repository.log(LogLevel.INFO, "QUEUE", "Cancelled order ${existing.mpesaCode}", orderId)
+    }
+
+    suspend fun checkAirtimeBalance(): Result<Double> {
+        if (isAirplaneModeOn()) {
+            return Result.failure(IllegalStateException("Turn off Airplane Mode to check airtime balance."))
+        }
+        if (!checkSimReady()) {
+            return Result.failure(IllegalStateException("Safaricom SIM is not ready."))
+        }
+        val settings = settingsRepository.getCurrentSettings()
+        _health.value = _health.value.copy(isCheckingBalance = true)
+        return try {
+            queueMutex.withLock {
+                val result = UssdSessionCoordinator.executeDirectUssd(
+                    context = context,
+                    ussdCode = "*144#",
+                    targetSimSlot = settings.targetSimSlot,
+                    timeoutMs = 25_000L,
+                    classifyResponse = false
+                )
+                when (result) {
+                    is UssdExecutionResult.Success -> {
+                        val parsed = MpesaMessageParser.parseAirtimeBalanceKes(result.carrierMessage)
+                        if (parsed != null) {
+                            settingsRepository.saveAirtimeBalance(parsed, result.carrierMessage)
+                            repository.log(
+                                LogLevel.INFO,
+                                "BALANCE",
+                                "Airtime balance updated: Ksh ${"%.2f".format(parsed)} (${result.carrierMessage})"
+                            )
+                            Result.success(parsed)
+                        } else {
+                            repository.log(
+                                LogLevel.WARNING,
+                                "BALANCE",
+                                "Dialed *144# response: ${result.carrierMessage}"
+                            )
+                            Result.failure(
+                                IllegalStateException("Could not parse balance from: ${result.carrierMessage}")
+                            )
+                        }
+                    }
+                    is UssdExecutionResult.Failure -> {
+                        repository.log(LogLevel.ERROR, "BALANCE", "Airtime check (*144#) failed: ${result.reason}")
+                        Result.failure(IllegalStateException(result.reason))
+                    }
+                }
+            }
+        } finally {
+            _health.value = _health.value.copy(isCheckingBalance = false)
+        }
     }
 
     fun triggerQueueProcessing() {

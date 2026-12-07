@@ -1,6 +1,7 @@
 package com.example.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class BingwaRepository(
     private val bundleRuleDao: BundleRuleDao,
@@ -18,10 +19,22 @@ class BingwaRepository(
         }
     }
 
+    suspend fun ensurePatamorePresets(settingsRepository: SettingsRepository) {
+        val settings = settingsRepository.getCurrentSettings()
+        if (!settings.patamoreSeeded) {
+            val currentRules = bundleRuleDao.observeAllRules().first()
+            val hasPatamore = currentRules.any { it.category.equals("Patamore", ignoreCase = true) }
+            if (!hasPatamore) {
+                bundleRuleDao.insertRules(DefaultBundleCatalog.createPatamoreDefaults())
+            }
+            settingsRepository.markPatamoreSeeded()
+        }
+    }
+
     suspend fun resetDefaultCatalog() {
         bundleRuleDao.clearAllRules()
         bundleRuleDao.insertRules(DefaultBundleCatalog.createDefaults())
-        log(LogLevel.INFO, "CATALOG", "Restored default Safaricom *180*5# bundle catalog.")
+        log(LogLevel.INFO, "CATALOG", "Restored default Safaricom *180*5# & Patamore bundle catalog.")
     }
 
     suspend fun saveRule(rule: BundleRuleEntity): Long {

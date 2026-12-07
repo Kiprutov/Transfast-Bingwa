@@ -74,6 +74,7 @@ fun SetupHealthScreen(
     onSetAutoStartOnBoot: (Boolean) -> Unit,
     onSetAutoDismiss: (Boolean) -> Unit,
     onSetAllowedSenders: (String) -> Unit,
+    onSetCommissionRatePercent: (Double) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -228,6 +229,17 @@ fun SetupHealthScreen(
                             )
                         }
                     }
+
+                    TuningSliderRow(
+                        label = "Agent Commission Rate",
+                        valueText = "${"%.1f".format(settings.commissionRatePercent)}%",
+                        value = settings.commissionRatePercent.toFloat(),
+                        range = 0f..20f,
+                        onValueChange = { raw ->
+                            val snapped = (raw * 2f).roundToInt() / 2.0
+                            onSetCommissionRatePercent(snapped)
+                        }
+                    )
 
                     TuningSliderRow(
                         label = "Inter-USSD Cooldown",

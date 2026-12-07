@@ -152,7 +152,8 @@ object UssdSessionCoordinator {
         context: Context,
         ussdCode: String,
         targetSimSlot: Int,
-        timeoutMs: Long
+        timeoutMs: Long,
+        classifyResponse: Boolean = true
     ): UssdExecutionResult {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return UssdExecutionResult.Failure(
@@ -189,9 +190,12 @@ object UssdSessionCoordinator {
                         response: CharSequence
                     ) {
                         val text = response.toString().trim()
-                        val classified = classifyCarrierResponse(text)
-                            ?: UssdExecutionResult.Success(text)
-                        if (!deferred.isCompleted) deferred.complete(classified)
+                        val outcome = if (classifyResponse) {
+                            classifyCarrierResponse(text) ?: UssdExecutionResult.Success(text)
+                        } else {
+                            UssdExecutionResult.Success(text)
+                        }
+                        if (!deferred.isCompleted) deferred.complete(outcome)
                     }
 
                     override fun onReceiveUssdResponseFailed(

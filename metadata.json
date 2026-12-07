@@ -1,0 +1,6 @@
+{
+  "name": "Bingwa Auto",
+  "description": "Automated M-Pesa message parsing and Safaricom Bingwa Sokoni (*180*5#) bundle purchase service with high-uptime background queue and error recovery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

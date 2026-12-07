@@ -1,0 +1,350 @@
+package com.example.ui
+
+import android.Manifest
+import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.BingwaApplication
+import com.example.data.AutomationLogEntity
+import com.example.data.AutomationSettings
+import com.example.data.BundleRuleEntity
+import com.example.data.OrderStatus
+import com.example.data.PurchaseOrderEntity
+import com.example.engine.EngineHealthSnapshot
+import com.example.engine.UssdSessionCoordinator
+import com.example.service.BingwaForegroundService
+import com.example.service.BingwaUssdAccessibilityService
+import com.example.service.MpesaNotificationListenerService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+data class PermissionHealthStatus(
+    val smsGranted: Boolean = false,
+    val phoneGranted: Boolean = false,
+    val notificationsGranted: Boolean = true,
+    val notificationListenerEnabled: Boolean = false,
+    val accessibilityEnabled: Boolean = false,
+    val batteryOptimizationIgnored: Boolean = false
+) {
+    val readinessCount: Int
+        get() = listOf(
+            smsGranted,
+            phoneGranted,
+            notificationsGranted,
+            notificationListenerEnabled,
+            accessibilityEnabled,
+            batteryOptimizationIgnored
+        ).count { it }
+
+    val coreReady: Boolean
+        get() = smsGranted && phoneGranted
+}
+
+data class DashboardMetrics(
+    val fulfilledToday: Int = 0,
+    val revenueTodayKes: Int = 0,
+    val successRatePercent: Int = 100,
+    val activeQueueCount: Int = 0,
+    val failedOrActionCount: Int = 0
+)
+
+data class BingwaUiState(
+    val settings: AutomationSettings = AutomationSettings(),
+    val health: EngineHealthSnapshot = EngineHealthSnapshot(),
+    val permissions: PermissionHealthStatus = PermissionHealthStatus(),
+    val rules: List<BundleRuleEntity> = emptyList(),
+    val orders: List<PurchaseOrderEntity> = emptyList(),
+    val activeQueue: List<PurchaseOrderEntity> = emptyList(),
+    val logs: List<AutomationLogEntity> = emptyList(),
+    val metrics: DashboardMetrics = DashboardMetrics(),
+    val toastMessage: String? = null
+)
+
+class BingwaViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as BingwaApplication
+    private val repository = app.repository
+    private val settingsRepo = app.settingsRepository
+    private val engine = app.engine
+
+    private val permissionStatusFlow = MutableStateFlow(readPermissionStatus(application))
+    private val toastMessageFlow = MutableStateFlow<String?>(null)
+
+    private val coreFlows = combine(
+        settingsRepo.settingsFlow,
+        engine.health,
+        permissionStatusFlow,
+        UssdSessionCoordinator.accessibilityConnected
+    ) { settings, health, perms, accConnected ->
+        Triple(
+            settings,
+            health,
+            perms.copy(accessibilityEnabled = perms.accessibilityEnabled || accConnected)
+        )
+    }
+
+    private val dataFlows = combine(
+        repository.allRules,
+        repository.allOrders,
+        repository.activeQueue,
+        repository.recentLogs
+    ) { rules, orders, queue, logs ->
+        Quad(rules, orders, queue, logs)
+    }
+
+    val uiState: StateFlow<BingwaUiState> = combine(
+        coreFlows,
+        dataFlows,
+        toastMessageFlow
+    ) { core, data, toast ->
+        val (settings, health, perms) = core
+        val (rules, orders, queue, logs) = data
+        BingwaUiState(
+            settings = settings,
+            health = health,
+            permissions = perms,
+            rules = rules,
+            orders = orders,
+            activeQueue = queue,
+            logs = logs,
+            metrics = computeMetrics(orders, queue),
+            toastMessage = toast
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = BingwaUiState(permissions = readPermissionStatus(application))
+    )
+
+    fun refreshPermissions() {
+        permissionStatusFlow.value = readPermissionStatus(app)
+    }
+
+    fun consumeToast() {
+        toastMessageFlow.value = null
+    }
+
+    fun toggleService(enable: Boolean) {
+        viewModelScope.launch {
+            if (enable) {
+                val perms = readPermissionStatus(app)
+                permissionStatusFlow.value = perms
+                if (!perms.coreReady) {
+                    toastMessageFlow.value = "Grant SMS & Phone permissions in Setup before starting live uptime."
+                }
+                settingsRepo.setServiceEnabled(true)
+                BingwaForegroundService.start(app)
+            } else {
+                settingsRepo.setServiceEnabled(false)
+                BingwaForegroundService.stop(app)
+            }
+        }
+    }
+
+    fun setDryRunMode(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepo.setDryRunMode(enabled)
+            toastMessageFlow.value = if (enabled) {
+                "Dry-Run Mode ON: USSD *180*5# calls are safely simulated."
+            } else {
+                "Live Mode ON: Real *180*5# USSD bundles will be purchased."
+            }
+        }
+    }
+
+    fun submitTestSms(rawSms: String) {
+        viewModelScope.launch {
+            val id = engine.handleIncomingRawMessage(
+                rawMessage = rawSms,
+                sourceChannel = "MANUAL_TEST",
+                sender = "MPESA",
+                bypassSenderCheck = true
+            )
+            toastMessageFlow.value = if (id != null) {
+                "M-Pesa message queued (#$id)."
+            } else {
+                "Message ignored: not a valid incoming M-Pesa confirmation or duplicate code."
+            }
+        }
+    }
+
+    fun retryOrder(orderId: Long, updatedPhone: String? = null) {
+        viewModelScope.launch {
+            engine.retryOrder(orderId, updatedPhone)
+            toastMessageFlow.value = "Order queued for immediate retry."
+        }
+    }
+
+    fun cancelOrder(orderId: Long) {
+        viewModelScope.launch {
+            engine.cancelOrder(orderId)
+        }
+    }
+
+    fun saveBundleRule(rule: BundleRuleEntity) {
+        viewModelScope.launch {
+            repository.saveRule(rule)
+            toastMessageFlow.value = "Saved Ksh ${rule.priceKes} • ${rule.bundleName}"
+        }
+    }
+
+    fun toggleBundleRule(rule: BundleRuleEntity, active: Boolean) {
+        viewModelScope.launch {
+            repository.toggleRuleActive(rule, active)
+        }
+    }
+
+    fun deleteBundleRule(ruleId: Long) {
+        viewModelScope.launch {
+            repository.deleteRule(ruleId)
+            toastMessageFlow.value = "Bundle rule deleted."
+        }
+    }
+
+    fun resetDefaultCatalog() {
+        viewModelScope.launch {
+            repository.resetDefaultCatalog()
+            toastMessageFlow.value = "Default *180*5# catalog restored."
+        }
+    }
+
+    fun setTargetSimSlot(slot: Int) {
+        viewModelScope.launch { settingsRepo.setTargetSimSlot(slot) }
+    }
+
+    fun setInterUssdCooldownSec(sec: Int) {
+        viewModelScope.launch { settingsRepo.setInterUssdCooldownSec(sec) }
+    }
+
+    fun setMaxAutoRetries(max: Int) {
+        viewModelScope.launch { settingsRepo.setMaxAutoRetries(max) }
+    }
+
+    fun setRetryBaseDelaySec(sec: Int) {
+        viewModelScope.launch { settingsRepo.setRetryBaseDelaySec(sec) }
+    }
+
+    fun setUssdTimeoutSec(sec: Int) {
+        viewModelScope.launch { settingsRepo.setUssdTimeoutSec(sec) }
+    }
+
+    fun setAutoStartOnBoot(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setAutoStartOnBoot(enabled) }
+    }
+
+    fun setAutoDismissUssdDialog(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setAutoDismissUssdDialog(enabled) }
+    }
+
+    fun setAllowedSenders(senders: String) {
+        viewModelScope.launch {
+            settingsRepo.setAllowedSenders(senders)
+            toastMessageFlow.value = "Allowed sender filter saved."
+        }
+    }
+
+    fun clearLogs() {
+        viewModelScope.launch { repository.clearLogs() }
+    }
+
+    private fun computeMetrics(
+        orders: List<PurchaseOrderEntity>,
+        queue: List<PurchaseOrderEntity>
+    ): DashboardMetrics {
+        val startOfDay = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val todayOrders = orders.filter { it.createdAt >= startOfDay }
+        val fulfilledToday = todayOrders.filter { it.status == OrderStatus.FULFILLED }
+        val completedCount = orders.count {
+            it.status == OrderStatus.FULFILLED || it.status == OrderStatus.FAILED
+        }
+        val fulfilledTotal = orders.count { it.status == OrderStatus.FULFILLED }
+        val rate = if (completedCount == 0) 100 else ((fulfilledTotal * 100f) / completedCount).toInt()
+        val actionNeeded = orders.count {
+            it.status == OrderStatus.FAILED ||
+                it.status == OrderStatus.NEEDS_PHONE ||
+                it.status == OrderStatus.UNMATCHED_AMOUNT
+        }
+
+        return DashboardMetrics(
+            fulfilledToday = fulfilledToday.size,
+            revenueTodayKes = fulfilledToday.sumOf { it.amountKes },
+            successRatePercent = rate,
+            activeQueueCount = queue.size,
+            failedOrActionCount = actionNeeded
+        )
+    }
+
+    private fun readPermissionStatus(context: Context): PermissionHealthStatus {
+        val smsGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.RECEIVE_SMS
+        ) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+
+        val phoneGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.CALL_PHONE
+        ) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_PHONE_STATE
+            ) == PackageManager.PERMISSION_GRANTED
+
+        val notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+
+        val notifListenerEnabled = NotificationManagerCompat
+            .getEnabledListenerPackages(context)
+            .contains(context.packageName)
+
+        val accessibilityEnabled = isAccessibilityServiceEnabled(context)
+
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryIgnored = powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
+
+        return PermissionHealthStatus(
+            smsGranted = smsGranted,
+            phoneGranted = phoneGranted,
+            notificationsGranted = notificationsGranted,
+            notificationListenerEnabled = notifListenerEnabled,
+            accessibilityEnabled = accessibilityEnabled,
+            batteryOptimizationIgnored = batteryIgnored
+        )
+    }
+
+    private fun isAccessibilityServiceEnabled(context: Context): Boolean {
+        val expected = ComponentName(context, BingwaUssdAccessibilityService::class.java)
+            .flattenToString()
+        val enabledServices = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabledServices.split(':').any { it.equals(expected, ignoreCase = true) } ||
+            UssdSessionCoordinator.accessibilityConnected.value
+    }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+}

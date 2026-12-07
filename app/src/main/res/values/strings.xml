@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Bingwa Auto</string>
+    <string name="nav_dashboard">Control</string>
+    <string name="nav_bundles">Bundles</string>
+    <string name="nav_logs">Orders</string>
+    <string name="nav_setup">Setup</string>
+    <string name="accessibility_service_label">Bingwa Auto USSD Responder</string>
+    <string name="accessibility_service_description">Automates Safaricom *180*5# Bingwa Sokoni USSD menu navigation, phone number entry, and purchase confirmation on behalf of the merchant, and captures carrier status responses for retry recovery.</string>
+    <string name="notification_listener_label">Bingwa Auto M-Pesa Listener</string>
+    <string name="service_channel_name">Bingwa Uptime Service</string>
+    <string name="service_channel_desc">Persistent monitoring for incoming M-Pesa payments and automated *180*5# bundle fulfillment</string>
+    <string name="alerts_channel_name">Bingwa Fulfillment Alerts</string>
+    <string name="alerts_channel_desc">Critical errors, low airtime alerts, and failed order notifications</string>
+</resources>

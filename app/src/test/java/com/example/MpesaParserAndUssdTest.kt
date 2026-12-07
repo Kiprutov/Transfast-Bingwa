@@ -1,0 +1,78 @@
+package com.example
+
+import com.example.engine.MpesaMessageParser
+import com.example.engine.UssdExecutionResult
+import com.example.engine.UssdSessionCoordinator
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MpesaParserAndUssdTest {
+
+    @Test
+    fun parsesStandardMpesaReceivedMessage() {
+        val sms = "UB73K9P2L1 Confirmed. You have received Ksh50.00 from JOHN KAMAU 254712345678 on 7/12/26 at 10:15 AM. New M-PESA balance is Ksh1,250.00."
+        val parsed = MpesaMessageParser.parseIncomingPayment(sms)
+
+        assertNotNull(parsed)
+        assertEquals("UB73K9P2L1", parsed!!.mpesaCode)
+        assertEquals(50, parsed.amountKes)
+        assertEquals("0712345678", parsed.customerPhone)
+        assertEquals("JOHN KAMAU", parsed.customerName)
+        assertFalse(parsed.isPhoneMasked)
+    }
+
+    @Test
+    fun parsesTillReceivedMessageWithCommaAmount() {
+        val sms = "UB99A1B2C3 Confirmed. on 7/12/26 at 11:05 AM. Ksh1,500.00 received from 254722987654 MARY WANJIKU. Account Number 12345."
+        val parsed = MpesaMessageParser.parseIncomingPayment(sms)
+
+        assertNotNull(parsed)
+        assertEquals("UB99A1B2C3", parsed!!.mpesaCode)
+        assertEquals(1500, parsed.amountKes)
+        assertEquals("0722987654", parsed.customerPhone)
+        assertFalse(parsed.isPhoneMasked)
+    }
+
+    @Test
+    fun detectsMaskedPhoneNumberGracefully() {
+        val sms = "UC11D2E3F4 Confirmed. You have received Ksh250.00 from PETER OTIENO 254712***678 on 7/12/26 at 11:10 AM."
+        val parsed = MpesaMessageParser.parseIncomingPayment(sms)
+
+        assertNotNull(parsed)
+        assertEquals("UC11D2E3F4", parsed!!.mpesaCode)
+        assertEquals(250, parsed.amountKes)
+        assertEquals("", parsed.customerPhone)
+        assertTrue(parsed.isPhoneMasked)
+    }
+
+    @Test
+    fun ignoresOutgoingMpesaTransactions() {
+        val sentSms = "UD22F3G4H5 Confirmed. Ksh50.00 sent to JANE DOE 0712345678 on 7/12/26 at 12:00 PM."
+        val boughtAirtime = "UE33H4J5K6 Confirmed. You bought Ksh100.00 of airtime on 7/12/26 at 12:05 PM."
+
+        assertNull(MpesaMessageParser.parseIncomingPayment(sentSms))
+        assertNull(MpesaMessageParser.parseIncomingPayment(boughtAirtime))
+    }
+
+    @Test
+    fun classifiesTransientAndFatalUssdErrors() {
+        val transient = UssdSessionCoordinator.classifyCarrierResponse(
+            "Connection problem or invalid MMI code."
+        )
+        assertTrue(transient is UssdExecutionResult.Failure && transient.isTransient)
+
+        val fatal = UssdSessionCoordinator.classifyCarrierResponse(
+            "Insufficient balance in your account to complete this transaction."
+        )
+        assertTrue(fatal is UssdExecutionResult.Failure && !fatal.isTransient)
+
+        val success = UssdSessionCoordinator.classifyCarrierResponse(
+            "Dear Customer, you have successfully purchased 1.5GB for 0712345678."
+        )
+        assertTrue(success is UssdExecutionResult.Success)
+    }
+}

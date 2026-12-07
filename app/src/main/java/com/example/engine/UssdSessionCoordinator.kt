@@ -251,7 +251,7 @@ object UssdSessionCoordinator {
     ): UssdExecutionResult {
         if (!_accessibilityConnected.value) {
             return UssdExecutionResult.Failure(
-                reason = "USSD Accessibility Responder is not enabled. Enable it in Setup for *180*5# menus.",
+                reason = "USSD Accessibility Responder is not enabled. Enable it in Setup for interactive USSD menus.",
                 isTransient = false
             )
         }
@@ -296,7 +296,7 @@ object UssdSessionCoordinator {
         if (result == null) {
             clearSession()
             return UssdExecutionResult.Failure(
-                reason = "Interactive *180*5# USSD session timed out after ${timeoutMs / 1000}s",
+                reason = "Interactive $baseCode USSD session timed out after ${timeoutMs / 1000}s",
                 isTransient = true
             )
         }

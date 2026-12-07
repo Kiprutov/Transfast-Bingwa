@@ -40,6 +40,7 @@ class BingwaApplication : Application() {
         appScope.launch {
             repository.ensureDefaultCatalog()
             repository.ensurePatamorePresets(settingsRepository)
+            repository.ensureSms188Catalog(settingsRepository)
         }
     }
 }

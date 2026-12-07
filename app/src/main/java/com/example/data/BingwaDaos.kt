@@ -12,7 +12,7 @@ interface BundleRuleDao {
     @Query("SELECT * FROM bundle_rules ORDER BY priceKes ASC, sortOrder ASC")
     fun observeAllRules(): Flow<List<BundleRuleEntity>>
 
-    @Query("SELECT * FROM bundle_rules WHERE isActive = 1 AND priceKes = :priceKes LIMIT 1")
+    @Query("SELECT * FROM bundle_rules WHERE isActive = 1 AND priceKes = :priceKes ORDER BY sortOrder ASC LIMIT 1")
     suspend fun findActiveRuleByPrice(priceKes: Int): BundleRuleEntity?
 
     @Query("SELECT * FROM bundle_rules WHERE id = :id LIMIT 1")

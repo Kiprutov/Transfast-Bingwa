@@ -30,12 +30,12 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -130,15 +130,12 @@ fun DashboardScreen(
             )
         }
 
-        // 2. Quick-Dispatch Tiles: Buy for Number + Patamore (Okoa-OK)
+        // 2. Quick-Dispatch Section: Buy for Number + Patamore (Okoa-OK) + SMS
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .clip(MaterialTheme.shapes.medium)
                         .clickable {
                             buyInitialCategory = "All"
@@ -150,14 +147,14 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, bingwaColors.cardBorder)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 13.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -165,74 +162,132 @@ fun DashboardScreen(
                                 imageVector = Icons.Rounded.Send,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Buy for Number",
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "Buy Bundle for a Number",
+                                style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                text = "Direct *180*5#",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "Direct *180*5# purchase for walk-in or cash orders",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable {
-                            buyInitialCategory = "Patamore"
-                            showBuySheet = true
-                        }
-                        .testTag("open_patamore_buy_button"),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable {
+                                buyInitialCategory = "Patamore"
+                                showBuySheet = true
+                            }
+                            .testTag("open_patamore_buy_button"),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.VerifiedUser,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Patamore Data",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Okoa Jahazi OK",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Patamore Data",
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Okoa Jahazi OK",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable {
+                                buyInitialCategory = "SMS"
+                                showBuySheet = true
+                            }
+                            .testTag("open_sms_buy_button"),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sms,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Buy SMS",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "SMS for number",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -272,7 +327,7 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Precision KPI Telemetry Grid (2x2)
+        // 4. Precision KPI Telemetry Cards + Airtime Balance (*144#)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -303,27 +358,13 @@ fun DashboardScreen(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AirtimeBalanceStatCard(
-                        balanceKes = state.settings.airtimeBalanceKes,
-                        updatedAtMillis = state.settings.balanceUpdatedAtMillis,
-                        isChecking = state.health.isCheckingBalance,
-                        onCheckBalance = onCheckBalance,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryKpiCard(
-                        title = "Commission (${"%.1f".format(state.settings.commissionRatePercent)}%)",
-                        value = "Ksh ${"%.2f".format(state.metrics.commissionTodayKes)}",
-                        subtitle = "Total: Ksh ${"%.2f".format(state.metrics.commissionTotalKes)}",
-                        icon = Icons.Rounded.Percent,
-                        accent = MaterialTheme.colorScheme.secondary,
-                        progress = null,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                AirtimeBalanceStatCard(
+                    balanceKes = state.settings.airtimeBalanceKes,
+                    updatedAtMillis = state.settings.balanceUpdatedAtMillis,
+                    isChecking = state.health.isCheckingBalance,
+                    onCheckBalance = onCheckBalance,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -702,76 +743,79 @@ private fun AirtimeBalanceStatCard(
     modifier: Modifier = Modifier
 ) {
     CrispCard(modifier = modifier) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Airtime (*144#)",
+                    text = "Airtime Balance (*144#)",
                     style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (balanceKes != null) "Ksh ${"%.2f".format(balanceKes)}" else "Not checked yet",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = if (balanceKes != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (updatedAtMillis > 0L) {
+                        "Last checked at ${formatTimestamp(updatedAtMillis)}"
+                    } else {
+                        "Tap Check Balance to query SIM airtime"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                FilledTonalButton(
-                    onClick = onCheckBalance,
-                    enabled = !isChecking,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .height(26.dp)
-                        .testTag("check_balance_button")
-                ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Check airtime balance",
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (isChecking) "..." else "Check",
-                        style = MaterialTheme.typography.labelSmall
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            FilledTonalButton(
+                onClick = onCheckBalance,
+                enabled = !isChecking,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                modifier = Modifier
+                    .height(40.dp)
+                    .testTag("check_balance_button")
+            ) {
+                if (isChecking) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(15.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Check airtime balance",
+                        modifier = Modifier.size(16.dp)
                     )
                 }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isChecking) "Checking..." else "Check Balance",
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
-            Text(
-                text = if (balanceKes != null) "Ksh ${"%.2f".format(balanceKes)}" else "Not checked",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = if (balanceKes != null) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = if (updatedAtMillis > 0L) {
-                    "Checked ${formatTimestamp(updatedAtMillis)}"
-                } else {
-                    "Tap Check to dial *144#"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

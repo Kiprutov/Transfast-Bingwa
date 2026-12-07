@@ -94,4 +94,21 @@ class MpesaParserAndUssdTest {
         assertTrue(patamore.isNotEmpty())
         assertTrue(patamore.all { it.category == "Patamore" && it.bundleName.contains("Okoa", ignoreCase = true) })
     }
+
+    @Test
+    fun includesSmsBundlesInCatalog() {
+        val sms = com.example.data.DefaultBundleCatalog.createSmsDefaults()
+        assertTrue(sms.size >= 5)
+        assertTrue(
+            sms.all {
+                it.category == "SMS" &&
+                    it.ussdBaseCode == "*188#" &&
+                    it.ussdStepSequence.startsWith("8,") &&
+                    it.ussdStepSequence.endsWith(",{PHONE},2")
+            }
+        )
+        assertEquals("8,1,1,{PHONE},2", sms.first { it.priceKes == 5 }.ussdStepSequence)
+        assertEquals("8,1,2,{PHONE},2", sms.first { it.priceKes == 10 }.ussdStepSequence)
+        assertEquals("8,1,3,{PHONE},2", sms.first { it.priceKes == 20 }.ussdStepSequence)
+    }
 }

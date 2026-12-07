@@ -169,7 +169,7 @@ fun OrderStatusBadge(status: OrderStatus, isDryRun: Boolean = false) {
             bingwaColors.success
         )
         OrderStatus.PROCESSING -> Triple(
-            "DIALING *180*5#",
+            "DIALING USSD",
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.primary
         )
@@ -453,6 +453,7 @@ fun FixPhoneDialog(
     var phoneInput by remember { mutableStateOf(initialPhone) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(12.dp),
         title = { Text("Enter Recipient Phone") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -466,6 +467,7 @@ fun FixPhoneDialog(
                     label = { Text("Safaricom Phone") },
                     placeholder = { Text("0712345678") },
                     singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -473,7 +475,8 @@ fun FixPhoneDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(phoneInput) },
-                enabled = phoneInput.filter { it.isDigit() }.length >= 9
+                enabled = phoneInput.filter { it.isDigit() }.length >= 9,
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Text("Queue Bundle")
             }
@@ -624,7 +627,7 @@ fun BuyForNumberDialog(
                 .padding(horizontal = 16.dp, vertical = 24.dp)
                 .widthIn(max = 520.dp)
                 .heightIn(max = 720.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, bingwaColors.cardBorder),
             tonalElevation = 0.dp,
@@ -647,10 +650,10 @@ fun BuyForNumberDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (selectedCat.equals("Patamore", ignoreCase = true)) {
-                                Icons.Rounded.VerifiedUser
-                            } else {
-                                Icons.Rounded.PhoneAndroid
+                            imageVector = when {
+                                selectedCat.equals("Patamore", ignoreCase = true) -> Icons.Rounded.VerifiedUser
+                                selectedCat.equals("SMS", ignoreCase = true) -> Icons.Rounded.Sms
+                                else -> Icons.Rounded.PhoneAndroid
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
@@ -659,16 +662,20 @@ fun BuyForNumberDialog(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (selectedCat.equals("Patamore", ignoreCase = true)) {
-                                "Buy Patamore (Okoa-OK)"
-                            } else {
-                                "Buy Bundle for Number"
+                            text = when {
+                                selectedCat.equals("Patamore", ignoreCase = true) -> "Buy Patamore (Okoa-OK)"
+                                selectedCat.equals("SMS", ignoreCase = true) -> "Buy SMS for Number"
+                                else -> "Buy Bundle for Number"
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Direct *180*5# purchase to any Safaricom line",
+                            text = when {
+                                selectedCat.equals("SMS", ignoreCase = true) ->
+                                    "Safaricom *188# Gift SMS (deducted from airtime)"
+                                else -> "Direct *180*5# purchase to any Safaricom line"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -761,10 +768,26 @@ fun BuyForNumberDialog(
                         listOf("All", "Patamore", "Data", "Minutes", "SMS", "Combo").forEach { cat ->
                             FilterChip(
                                 selected = selectedCat == cat,
-                                onClick = { selectedCat = cat },
-                                leadingIcon = if (cat == "Patamore") {
-                                    { Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(15.dp)) }
-                                } else null,
+                                onClick = {
+                                    selectedCat = cat
+                                    val pool = if (cat == "All") {
+                                        activeRules
+                                    } else {
+                                        activeRules.filter { it.category.equals(cat, ignoreCase = true) }
+                                    }
+                                    if (pool.isNotEmpty() && pool.none { it.id == selectedRuleId }) {
+                                        selectedRuleId = pool.first().id
+                                    }
+                                },
+                                leadingIcon = when (cat) {
+                                    "Patamore" -> {
+                                        { Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(15.dp)) }
+                                    }
+                                    "SMS" -> {
+                                        { Icon(Icons.Rounded.Sms, contentDescription = null, modifier = Modifier.size(15.dp)) }
+                                    }
+                                    else -> null
+                                },
                                 label = { Text(if (cat == "Patamore") "Patamore (Okoa-OK)" else cat) }
                             )
                         }
@@ -794,6 +817,33 @@ fun BuyForNumberDialog(
                                     text = "Patamore delivers data to numbers even with an active Okoa Jahazi debt.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    } else if (selectedCat.equals("SMS", ignoreCase = true) ||
+                        selectedRule?.category.equals("SMS", ignoreCase = true)
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sms,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Dials *188# → 8 (Gift) → Daily/Weekly/Monthly → Phone → 2 (Airtime).",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
@@ -962,7 +1012,7 @@ fun BuyForNumberDialog(
                             }
                         },
                         enabled = normalizedPhone != null && selectedRule != null,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)

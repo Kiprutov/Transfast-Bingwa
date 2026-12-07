@@ -67,6 +67,7 @@ class UssdAutomationEngine(
     suspend fun initializeOnBootOrStart() {
         repository.ensureDefaultCatalog()
         repository.ensurePatamorePresets(settingsRepository)
+        repository.ensureSms188Catalog(settingsRepository)
         val recovered = repository.recoverStuckProcessingOrders()
         if (recovered > 0) {
             repository.log(

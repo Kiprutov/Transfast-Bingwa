@@ -55,8 +55,6 @@ data class PermissionHealthStatus(
 data class DashboardMetrics(
     val fulfilledToday: Int = 0,
     val revenueTodayKes: Int = 0,
-    val commissionTodayKes: Double = 0.0,
-    val commissionTotalKes: Double = 0.0,
     val successRatePercent: Int = 100,
     val activeQueueCount: Int = 0,
     val failedOrActionCount: Int = 0
@@ -121,7 +119,7 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
             orders = orders,
             activeQueue = queue,
             logs = logs,
-            metrics = computeMetrics(orders, queue, settings.commissionRatePercent),
+            metrics = computeMetrics(orders, queue),
             toastMessage = toast
         )
     }.stateIn(
@@ -304,20 +302,13 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setCommissionRatePercent(percent: Double) {
-        viewModelScope.launch {
-            settingsRepo.setCommissionRatePercent(percent)
-        }
-    }
-
     fun clearLogs() {
         viewModelScope.launch { repository.clearLogs() }
     }
 
     private fun computeMetrics(
         orders: List<PurchaseOrderEntity>,
-        queue: List<PurchaseOrderEntity>,
-        commissionRatePercent: Double
+        queue: List<PurchaseOrderEntity>
     ): DashboardMetrics {
         val startOfDay = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -339,14 +330,10 @@ class BingwaViewModel(application: Application) : AndroidViewModel(application) 
                 it.status == OrderStatus.UNMATCHED_AMOUNT
         }
         val revenueToday = fulfilledToday.sumOf { it.amountKes }
-        val revenueAll = fulfilledAll.sumOf { it.amountKes }
-        val factor = commissionRatePercent.coerceAtLeast(0.0) / 100.0
 
         return DashboardMetrics(
             fulfilledToday = fulfilledToday.size,
             revenueTodayKes = revenueToday,
-            commissionTodayKes = revenueToday * factor,
-            commissionTotalKes = revenueAll * factor,
             successRatePercent = rate,
             activeQueueCount = queue.size,
             failedOrActionCount = actionNeeded

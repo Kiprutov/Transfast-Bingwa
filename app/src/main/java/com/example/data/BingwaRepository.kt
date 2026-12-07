@@ -31,6 +31,57 @@ class BingwaRepository(
         }
     }
 
+    suspend fun ensureSms188Catalog(settingsRepository: SettingsRepository) {
+        val settings = settingsRepository.getCurrentSettings()
+        if (!settings.smsGiftV2Migrated) {
+            val allRules = bundleRuleDao.observeAllRules().first()
+            allRules.filter { rule ->
+                rule.category.equals("SMS", ignoreCase = true) && (
+                    rule.ussdBaseCode == "*180*5#" ||
+                        rule.ussdStepSequence.startsWith("4,") ||
+                        rule.ussdStepSequence.startsWith("5,")
+                    )
+            }.forEach { legacyRule ->
+                val (updatedName, updatedSteps) = when (legacyRule.priceKes) {
+                    5 -> "20 SMS • Daily" to "8,1,1,{PHONE},2"
+                    10 -> "200 SMS • Daily" to "8,1,2,{PHONE},2"
+                    20 -> "Unlimited SMS • Daily" to "8,1,3,{PHONE},2"
+                    100 -> "1,500 SMS • Monthly" to "8,3,1,{PHONE},2"
+                    200 -> "3,500 SMS • Monthly" to "8,3,2,{PHONE},2"
+                    else -> {
+                        val rewritten = when {
+                            legacyRule.ussdStepSequence.startsWith("4,") ->
+                                "8," + legacyRule.ussdStepSequence.removePrefix("4,")
+                            legacyRule.ussdStepSequence.startsWith("5,") ->
+                                "8,1," + legacyRule.ussdStepSequence.removePrefix("5,")
+                            else -> legacyRule.ussdStepSequence
+                        }.let { seq ->
+                            if (seq.endsWith(",{PHONE},1")) seq.removeSuffix(",1") + ",2" else seq
+                        }
+                        legacyRule.bundleName to rewritten
+                    }
+                }
+                bundleRuleDao.updateRule(
+                    legacyRule.copy(
+                        bundleName = updatedName,
+                        ussdBaseCode = "*188#",
+                        ussdStepSequence = updatedSteps,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+            val existingSmsPrices = bundleRuleDao.observeAllRules().first()
+                .filter { it.category.equals("SMS", ignoreCase = true) }
+                .map { it.priceKes }
+                .toSet()
+            val toAdd = DefaultBundleCatalog.createSmsDefaults().filter { it.priceKes !in existingSmsPrices }
+            if (toAdd.isNotEmpty()) {
+                bundleRuleDao.insertRules(toAdd)
+            }
+            settingsRepository.markSmsGiftV2Migrated()
+        }
+    }
+
     suspend fun resetDefaultCatalog() {
         bundleRuleDao.clearAllRules()
         bundleRuleDao.insertRules(DefaultBundleCatalog.createDefaults())

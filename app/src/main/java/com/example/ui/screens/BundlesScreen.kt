@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
@@ -97,6 +98,7 @@ fun BundlesScreen(
     var selectedCategory by remember { mutableStateOf("All") }
     var activeOnly by remember { mutableStateOf(false) }
 
+    var detailRuleId by remember { mutableStateOf<Long?>(null) }
     var editingRule by remember { mutableStateOf<BundleRuleEntity?>(null) }
     var buyingRule by remember { mutableStateOf<BundleRuleEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -106,6 +108,10 @@ fun BundlesScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+
+    val detailRule = remember(rules, detailRuleId) {
+        detailRuleId?.let { id -> rules.firstOrNull { it.id == id } }
+    }
 
     val bingwaColors = LocalBingwaColors.current
     val categories = listOf("All", "Patamore", "Data", "Minutes", "SMS", "Combo")
@@ -155,7 +161,7 @@ fun BundlesScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Catalog Header + Quick Actions
             item {
@@ -186,7 +192,7 @@ fun BundlesScreen(
                             }
                         }
                         Text(
-                            text = "Tap a bundle to edit or long-press to select multiple",
+                            text = "Tap a bundle for details & actions • long-press to select",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -448,7 +454,7 @@ fun BundlesScreen(
                 }
             } else {
                 items(filteredRules, key = { it.id }) { rule ->
-                    BundleRuleCard(
+                    CompactBundleRowCard(
                         rule = rule,
                         selectionMode = selectionMode,
                         isSelected = rule.id in selectedIds,
@@ -456,7 +462,7 @@ fun BundlesScreen(
                             if (selectionMode) {
                                 toggleSelection(rule.id)
                             } else {
-                                editingRule = rule
+                                detailRuleId = rule.id
                             }
                         },
                         onCardLongClick = {
@@ -466,17 +472,33 @@ fun BundlesScreen(
                             } else {
                                 toggleSelection(rule.id)
                             }
-                        },
-                        onBuy = { buyingRule = rule },
-                        onToggle = { active -> onToggleRule(rule, active) },
-                        onEdit = { editingRule = rule },
-                        onDelete = { pendingDeleteRule = rule }
+                        }
                     )
                 }
             }
 
             item { Spacer(modifier = Modifier.height(76.dp)) }
         }
+    }
+
+    detailRule?.let { selected ->
+        BundleDetailsDialog(
+            rule = selected,
+            onDismiss = { detailRuleId = null },
+            onToggleActive = { active -> onToggleRule(selected, active) },
+            onEdit = {
+                detailRuleId = null
+                editingRule = selected
+            },
+            onBuy = {
+                detailRuleId = null
+                buyingRule = selected
+            },
+            onDelete = {
+                detailRuleId = null
+                pendingDeleteRule = selected
+            }
+        )
     }
 
     if (showCreateDialog || editingRule != null) {
@@ -515,6 +537,7 @@ fun BundlesScreen(
     pendingDeleteRule?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteRule = null },
+            shape = RoundedCornerShape(12.dp),
             title = { Text("Delete Bundle Rule?") },
             text = {
                 Text("Remove Ksh ${target.priceKes} (${target.bundleName}) from your catalog?")
@@ -525,6 +548,7 @@ fun BundlesScreen(
                         onDeleteRule(target.id)
                         pendingDeleteRule = null
                     },
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Delete")
@@ -541,6 +565,7 @@ fun BundlesScreen(
     if (showBulkDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showBulkDeleteConfirm = false },
+            shape = RoundedCornerShape(12.dp),
             title = { Text("Delete ${selectedIds.size} Bundle(s)?") },
             text = {
                 Text("Selected rules will be permanently removed from your *180*5# catalog.")
@@ -553,6 +578,7 @@ fun BundlesScreen(
                         selectionMode = false
                         selectedIds = emptySet()
                     },
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Delete All")
@@ -569,6 +595,7 @@ fun BundlesScreen(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
+            shape = RoundedCornerShape(12.dp),
             title = { Text("Restore Default Catalog?") },
             text = {
                 Text("This replaces current bundle rules with the built-in Safaricom *180*5# defaults.")
@@ -578,7 +605,8 @@ fun BundlesScreen(
                     onClick = {
                         showResetConfirm = false
                         onResetDefaults()
-                    }
+                    },
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Restore")
                 }
@@ -594,20 +622,16 @@ fun BundlesScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BundleRuleCard(
+private fun CompactBundleRowCard(
     rule: BundleRuleEntity,
     selectionMode: Boolean,
     isSelected: Boolean,
     onCardClick: () -> Unit,
-    onCardLongClick: () -> Unit,
-    onBuy: () -> Unit,
-    onToggle: (Boolean) -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onCardLongClick: () -> Unit
 ) {
     val bingwaColors = LocalBingwaColors.current
     val borderStroke = when {
-        isSelected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         else -> BorderStroke(1.dp, bingwaColors.cardBorder)
     }
     val containerBg = when {
@@ -618,174 +642,332 @@ private fun BundleRuleCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(12.dp))
             .combinedClickable(
                 onClick = onCardClick,
                 onLongClick = onCardLongClick
             )
-            .alpha(if (rule.isActive || isSelected) 1f else 0.72f),
-        shape = MaterialTheme.shapes.medium,
+            .alpha(if (rule.isActive || isSelected) 1f else 0.68f)
+            .testTag("bundle_row_${rule.id}"),
+        shape = RoundedCornerShape(12.dp),
         color = containerBg,
         border = borderStroke,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onCardClick() }
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
             ) {
-                if (selectionMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onCardClick() }
-                    )
-                }
+                Icon(
+                    imageVector = bundleCategoryIcon(rule.category),
+                    contentDescription = rule.category,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = rule.bundleName,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = bundleCategoryIcon(rule.category),
-                        contentDescription = rule.category,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = rule.bundleName,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "${rule.category} • ${if (rule.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) "Direct" else rule.ussdBaseCode}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "${rule.category} • ${if (rule.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) "Direct USSD" else "Menu *180*5#"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (rule.category.equals("Patamore", ignoreCase = true)) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = "OKOA-OK",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                        }
-                        if (!rule.isActive) {
-                            Surface(
-                                color = bingwaColors.warningContainer,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = "PAUSED",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = bingwaColors.warning,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                ) {
-                    Text(
-                        text = "Ksh ${rule.priceKes}",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = JetBrainsMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
-
-                if (!selectionMode) {
-                    Switch(
-                        checked = rule.isActive,
-                        onCheckedChange = onToggle
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            UssdFlowStepStrip(
-                baseCode = rule.ussdBaseCode,
-                stepSequence = rule.ussdStepSequence,
-                executionMode = rule.executionMode
-            )
-
-            if (!selectionMode) {
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = bingwaColors.cardBorder)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = onEdit,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .height(36.dp)
-                                .testTag("edit_bundle_button_${rule.id}")
+                    if (rule.category.equals("Patamore", ignoreCase = true)) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(4.dp)
                         ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit", style = MaterialTheme.typography.labelMedium)
-                        }
-
-                        IconButton(
-                            onClick = onDelete,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.DeleteOutline,
-                                contentDescription = "Delete rule",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                            Text(
+                                text = "OKOA-OK",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
                     }
+                    if (!rule.isActive) {
+                        Surface(
+                            color = bingwaColors.warningContainer,
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = "PAUSED",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = bingwaColors.warning,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
-                    FilledTonalButton(
-                        onClick = onBuy,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+            ) {
+                Text(
+                    text = "Ksh ${rule.priceKes}",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+
+            if (!selectionMode) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Open bundle details",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BundleDetailsDialog(
+    rule: BundleRuleEntity,
+    onDismiss: () -> Unit,
+    onToggleActive: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onBuy: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val bingwaColors = LocalBingwaColors.current
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .widthIn(max = 500.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, bingwaColors.cardBorder),
+            tonalElevation = 0.dp,
+            shadowElevation = 6.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = bundleCategoryIcon(rule.category),
+                            contentDescription = rule.category,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = rule.bundleName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = rule.category,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (rule.category.equals("Patamore", ignoreCase = true)) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = "OKOA-OK",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = if (rule.isActive) bingwaColors.successContainer else bingwaColors.warningContainer,
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = if (rule.isActive) "ACTIVE" else "PAUSED",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (rule.isActive) bingwaColors.success else bingwaColors.warning,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+
+                HorizontalDivider(color = bingwaColors.cardBorder)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = bingwaColors.subtleSurface,
+                        border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "M-PESA MATCH AMOUNT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Ksh ${rule.priceKes}",
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (rule.isActive) "Enabled" else "Paused",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Switch(
+                                    checked = rule.isActive,
+                                    onCheckedChange = onToggleActive
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (rule.executionMode == UssdExecutionMode.DIRECT_SHORTCODE) {
+                                "Direct USSD Shortcode"
+                            } else {
+                                "Interactive USSD Path (${rule.ussdBaseCode})"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        UssdFlowStepStrip(
+                            baseCode = rule.ussdBaseCode,
+                            stepSequence = rule.ussdStepSequence,
+                            executionMode = rule.executionMode
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = bingwaColors.cardBorder)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testTag("delete_bundle_button_${rule.id}")
+                    ) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete bundle rule",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = onEdit,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
-                            .height(36.dp)
+                            .height(44.dp)
+                            .testTag("edit_bundle_button_${rule.id}")
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Edit")
+                    }
+                    Button(
+                        onClick = onBuy,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .height(44.dp)
                             .testTag("buy_bundle_button_${rule.id}")
                     ) {
-                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Buy", style = MaterialTheme.typography.labelMedium)
+                        Text("Buy")
                     }
                 }
             }
@@ -809,7 +991,8 @@ private val quickBundleTemplates = listOf(
     BundleQuickTemplate("Data (Hourly)", "19", "1GB • 1 Hour", "Data", UssdExecutionMode.INTERACTIVE_MENU, "*180*5#", "1,1,{PHONE},1"),
     BundleQuickTemplate("Data (Daily)", "99", "1GB • 24 Hours", "Data", UssdExecutionMode.INTERACTIVE_MENU, "*180*5#", "1,5,{PHONE},1"),
     BundleQuickTemplate("Minutes", "30", "45 Mins • 3 Hours", "Minutes", UssdExecutionMode.INTERACTIVE_MENU, "*180*5#", "4,1,{PHONE},1"),
-    BundleQuickTemplate("SMS", "21", "200 SMS • 24 Hours", "SMS", UssdExecutionMode.INTERACTIVE_MENU, "*180*5#", "5,1,{PHONE},1"),
+    BundleQuickTemplate("SMS 200 (*188#)", "10", "200 SMS • Daily", "SMS", UssdExecutionMode.INTERACTIVE_MENU, "*188#", "8,1,2,{PHONE},2"),
+    BundleQuickTemplate("SMS Unlim (*188#)", "20", "Unlimited SMS • Daily", "SMS", UssdExecutionMode.INTERACTIVE_MENU, "*188#", "8,1,3,{PHONE},2"),
     BundleQuickTemplate("Direct USSD", "50", "1.5GB • 3 Hours", "Data", UssdExecutionMode.DIRECT_SHORTCODE, "*180*5#", "*180*5*1*3*{PHONE}*1#")
 )
 
@@ -842,7 +1025,7 @@ private fun BundleRuleEditorDialog(
                 .padding(horizontal = 16.dp, vertical = 20.dp)
                 .widthIn(max = 540.dp)
                 .heightIn(max = 760.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, bingwaColors.cardBorder),
             tonalElevation = 0.dp,
@@ -878,7 +1061,7 @@ private fun BundleRuleEditorDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Map an exact Ksh amount to *180*5# execution steps",
+                            text = "Map an exact Ksh amount to *180*5# or *188# USSD steps",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1043,7 +1226,20 @@ private fun BundleRuleEditorDialog(
                             listOf("Patamore", "Data", "Minutes", "SMS", "Combo").forEach { cat ->
                                 FilterChip(
                                     selected = category == cat,
-                                    onClick = { category = cat },
+                                    onClick = {
+                                        category = cat
+                                        if (cat == "SMS" && baseCode.trim() == "*180*5#") {
+                                            baseCode = "*188#"
+                                            if (steps == "1,1,{PHONE},1" || steps == "4,1,2,{PHONE},1") {
+                                                steps = "8,1,2,{PHONE},2"
+                                            }
+                                        } else if (cat != "SMS" && baseCode.trim() == "*188#") {
+                                            baseCode = "*180*5#"
+                                            if (steps == "8,1,2,{PHONE},2") {
+                                                steps = "1,1,{PHONE},1"
+                                            }
+                                        }
+                                    },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = bundleCategoryIcon(cat),
@@ -1089,7 +1285,7 @@ private fun BundleRuleEditorDialog(
                             style = MaterialTheme.typography.titleSmall
                         )
                         SegmentedPillTabs(
-                            tabs = listOf("Interactive *180*5#", "Direct Shortcode"),
+                            tabs = listOf("Interactive Menu", "Direct Shortcode"),
                             selectedIndex = if (mode == UssdExecutionMode.INTERACTIVE_MENU) 0 else 1,
                             onSelect = { idx ->
                                 mode = if (idx == 0) {
@@ -1105,8 +1301,8 @@ private fun BundleRuleEditorDialog(
                         OutlinedTextField(
                             value = baseCode,
                             onValueChange = { baseCode = it },
-                            label = { Text("USSD Base Dial Code") },
-                            placeholder = { Text("*180*5#") },
+                            label = { Text("USSD Base Dial Code (*180*5# or *188#)") },
+                            placeholder = { Text(if (category == "SMS") "*188#" else "*180*5#") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1207,7 +1403,9 @@ private fun BundleRuleEditorDialog(
                                     priceKes = parsedPrice,
                                     bundleName = bundleName.trim(),
                                     category = category,
-                                    ussdBaseCode = baseCode.trim().ifBlank { "*180*5#" },
+                                    ussdBaseCode = baseCode.trim().ifBlank {
+                                        if (category.equals("SMS", ignoreCase = true)) "*188#" else "*180*5#"
+                                    },
                                     ussdStepSequence = steps.trim(),
                                     executionMode = mode,
                                     isActive = isActive,
@@ -1216,7 +1414,7 @@ private fun BundleRuleEditorDialog(
                             )
                         },
                         enabled = isValid,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .height(46.dp)
                             .testTag("save_bundle_rule_button")

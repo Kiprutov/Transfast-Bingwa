@@ -29,11 +29,11 @@ data class AutomationSettings(
     val allowedSenders: String = "MPESA,M-PESA,SAFARICOM",
     val defaultUssdRoot: String = "*180*5#",
     val serviceStartedAtMillis: Long = 0L,
-    val commissionRatePercent: Double = 8.0,
     val airtimeBalanceKes: Double? = null,
     val balanceUpdatedAtMillis: Long = 0L,
     val lastBalanceMessage: String = "",
-    val patamoreSeeded: Boolean = false
+    val patamoreSeeded: Boolean = false,
+    val smsGiftV2Migrated: Boolean = false
 )
 
 class SettingsRepository(private val context: Context) {
@@ -51,11 +51,11 @@ class SettingsRepository(private val context: Context) {
         val ALLOWED_SENDERS = stringPreferencesKey("allowed_senders")
         val DEFAULT_USSD_ROOT = stringPreferencesKey("default_ussd_root")
         val SERVICE_STARTED_AT = longPreferencesKey("service_started_at")
-        val COMMISSION_RATE_PERCENT = doublePreferencesKey("commission_rate_percent")
         val AIRTIME_BALANCE_KES = doublePreferencesKey("airtime_balance_kes")
         val BALANCE_UPDATED_AT = longPreferencesKey("balance_updated_at")
         val LAST_BALANCE_MESSAGE = stringPreferencesKey("last_balance_message")
         val PATAMORE_SEEDED = booleanPreferencesKey("patamore_seeded")
+        val SMS_GIFT_V2_MIGRATED = booleanPreferencesKey("sms_gift_v2_migrated")
     }
 
     val settingsFlow: Flow<AutomationSettings> = context.settingsDataStore.data.map { prefs ->
@@ -72,11 +72,11 @@ class SettingsRepository(private val context: Context) {
             allowedSenders = prefs[Keys.ALLOWED_SENDERS] ?: "MPESA,M-PESA,SAFARICOM",
             defaultUssdRoot = prefs[Keys.DEFAULT_USSD_ROOT] ?: "*180*5#",
             serviceStartedAtMillis = prefs[Keys.SERVICE_STARTED_AT] ?: 0L,
-            commissionRatePercent = prefs[Keys.COMMISSION_RATE_PERCENT] ?: 8.0,
             airtimeBalanceKes = prefs[Keys.AIRTIME_BALANCE_KES],
             balanceUpdatedAtMillis = prefs[Keys.BALANCE_UPDATED_AT] ?: 0L,
             lastBalanceMessage = prefs[Keys.LAST_BALANCE_MESSAGE] ?: "",
-            patamoreSeeded = prefs[Keys.PATAMORE_SEEDED] ?: false
+            patamoreSeeded = prefs[Keys.PATAMORE_SEEDED] ?: false,
+            smsGiftV2Migrated = prefs[Keys.SMS_GIFT_V2_MIGRATED] ?: false
         )
     }
 
@@ -129,12 +129,6 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.ALLOWED_SENDERS] = senders.trim() }
     }
 
-    suspend fun setCommissionRatePercent(percent: Double) {
-        context.settingsDataStore.edit {
-            it[Keys.COMMISSION_RATE_PERCENT] = percent.coerceIn(0.0, 30.0)
-        }
-    }
-
     suspend fun saveAirtimeBalance(balanceKes: Double, rawMessage: String) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.AIRTIME_BALANCE_KES] = balanceKes
@@ -145,5 +139,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun markPatamoreSeeded() {
         context.settingsDataStore.edit { it[Keys.PATAMORE_SEEDED] = true }
+    }
+
+    suspend fun markSmsGiftV2Migrated() {
+        context.settingsDataStore.edit { it[Keys.SMS_GIFT_V2_MIGRATED] = true }
     }
 }

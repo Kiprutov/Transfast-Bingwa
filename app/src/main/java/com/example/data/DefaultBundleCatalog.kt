@@ -21,15 +21,6 @@ object DefaultBundleCatalog {
             sortOrder = 2
         ),
         BundleRuleEntity(
-            priceKes = 21,
-            bundleName = "200 SMS • 24 Hours",
-            category = "SMS",
-            ussdBaseCode = "*180*5#",
-            ussdStepSequence = "5,1,{PHONE},1",
-            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
-            sortOrder = 3
-        ),
-        BundleRuleEntity(
             priceKes = 30,
             bundleName = "45 Mins • 3 Hours",
             category = "Minutes",
@@ -110,7 +101,7 @@ object DefaultBundleCatalog {
             executionMode = UssdExecutionMode.INTERACTIVE_MENU,
             sortOrder = 12
         )
-    ) + createPatamoreDefaults()
+    ) + createPatamoreDefaults() + createSmsDefaults()
 
     fun createPatamoreDefaults(): List<BundleRuleEntity> = listOf(
         BundleRuleEntity(
@@ -148,6 +139,54 @@ object DefaultBundleCatalog {
             ussdStepSequence = "6,4,{PHONE},1",
             executionMode = UssdExecutionMode.INTERACTIVE_MENU,
             sortOrder = 23
+        )
+    )
+
+    fun createSmsDefaults(): List<BundleRuleEntity> = listOf(
+        BundleRuleEntity(
+            priceKes = 5,
+            bundleName = "20 SMS • Daily",
+            category = "SMS",
+            ussdBaseCode = "*188#",
+            ussdStepSequence = "8,1,1,{PHONE},2",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 30
+        ),
+        BundleRuleEntity(
+            priceKes = 10,
+            bundleName = "200 SMS • Daily",
+            category = "SMS",
+            ussdBaseCode = "*188#",
+            ussdStepSequence = "8,1,2,{PHONE},2",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 31
+        ),
+        BundleRuleEntity(
+            priceKes = 20,
+            bundleName = "Unlimited SMS • Daily",
+            category = "SMS",
+            ussdBaseCode = "*188#",
+            ussdStepSequence = "8,1,3,{PHONE},2",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 32
+        ),
+        BundleRuleEntity(
+            priceKes = 100,
+            bundleName = "1,500 SMS • Monthly",
+            category = "SMS",
+            ussdBaseCode = "*188#",
+            ussdStepSequence = "8,3,1,{PHONE},2",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 33
+        ),
+        BundleRuleEntity(
+            priceKes = 200,
+            bundleName = "3,500 SMS • Monthly",
+            category = "SMS",
+            ussdBaseCode = "*188#",
+            ussdStepSequence = "8,3,2,{PHONE},2",
+            executionMode = UssdExecutionMode.INTERACTIVE_MENU,
+            sortOrder = 34
         )
     )
 }

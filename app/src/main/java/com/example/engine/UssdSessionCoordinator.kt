@@ -32,6 +32,8 @@ data class ActiveUssdSession(
     val currentStepIndex: Int = 0,
     val autoDismissDialog: Boolean = true,
     val lastHandledDialogHash: Int = 0,
+    val lastDialogText: String = "",
+    val stepTranscript: List<String> = emptyList(),
     val deferred: CompletableDeferred<UssdExecutionResult> = CompletableDeferred()
 )
 
@@ -61,6 +63,21 @@ object UssdSessionCoordinator {
         return session
     }
 
+    fun recordDialogObservation(dialogText: String) {
+        val current = _activeSession.value ?: return
+        val clean = dialogText.trim()
+        if (clean.isBlank() || isTransientLoadingDialog(clean)) return
+        val updatedTranscript = if (current.stepTranscript.lastOrNull() == clean) {
+            current.stepTranscript
+        } else {
+            (current.stepTranscript + clean).takeLast(8)
+        }
+        _activeSession.value = current.copy(
+            lastDialogText = clean,
+            stepTranscript = updatedTranscript
+        )
+    }
+
     fun updateStepIndex(newIndex: Int, dialogHash: Int) {
         val current = _activeSession.value ?: return
         _activeSession.value = current.copy(
@@ -77,32 +94,82 @@ object UssdSessionCoordinator {
         }
     }
 
-    fun clearSession() {
+    fun clearSession(): ActiveUssdSession? {
         val current = _activeSession.value
         _activeSession.value = null
         if (current != null && !current.deferred.isCompleted) {
+            val captured = current.lastDialogText.ifBlank { "No Safaricom dialog captured" }
             current.deferred.complete(
                 UssdExecutionResult.Failure(
                     reason = "USSD session cancelled or timed out",
-                    isTransient = true
+                    isTransient = true,
+                    carrierMessage = captured
                 )
             )
         }
+        return current
+    }
+
+    fun isTransientLoadingDialog(responseText: String): Boolean {
+        val lower = responseText.trim().lowercase()
+        if (lower.isBlank()) return true
+        val loadingPhrases = listOf(
+            "ussd code running",
+            "running ussd",
+            "please wait",
+            "loading",
+            "sending"
+        )
+        return lower.length <= 60 && loadingPhrases.any { lower.contains(it) }
     }
 
     fun classifyCarrierResponse(responseText: String): UssdExecutionResult? {
-        val lower = responseText.lowercase()
+        val lower = responseText.trim().lowercase()
+        if (lower.isBlank() || isTransientLoadingDialog(lower)) return null
+
+        val mmiAndNetworkTransientKeywords = listOf(
+            "connection problem",
+            "invalid mmi",
+            "network error",
+            "service unavailable",
+            "timeout",
+            "timed out"
+        )
+        if (mmiAndNetworkTransientKeywords.any { lower.contains(it) }) {
+            return UssdExecutionResult.Failure(
+                reason = "Transient carrier error: $responseText",
+                isTransient = true,
+                carrierMessage = responseText
+            )
+        }
+
         val fatalKeywords = listOf(
             "insufficient",
             "not enough",
             "low balance",
-            "invalid number",
-            "wrong number",
+            "invalid",
+            "wrong",
+            "incorrect",
             "not eligible",
+            "ineligible",
+            "not permitted",
+            "not allowed",
             "blocked",
-            "invalid pin",
-            "wrong pin",
-            "not registered"
+            "not registered",
+            "not active",
+            "already active",
+            "cannot",
+            "can't",
+            "could not",
+            "sorry",
+            "declined",
+            "rejected",
+            "cancelled",
+            "canceled",
+            "expired",
+            "exceeded",
+            "unsuccessful",
+            "okoa jahazi"
         )
         if (fatalKeywords.any { lower.contains(it) }) {
             return UssdExecutionResult.Failure(
@@ -113,15 +180,12 @@ object UssdSessionCoordinator {
         }
 
         val transientKeywords = listOf(
-            "connection problem",
-            "invalid mmi",
             "unable to process",
+            "unable to complete",
             "try again",
-            "network error",
-            "service unavailable",
+            "system error",
+            "error occurred",
             "busy",
-            "timeout",
-            "timed out",
             "failed"
         )
         if (transientKeywords.any { lower.contains(it) }) {
@@ -134,12 +198,18 @@ object UssdSessionCoordinator {
 
         val successKeywords = listOf(
             "successfully",
-            "confirmed",
             "you have purchased",
+            "you have bought",
+            "you have gifted",
+            "has been gifted",
             "request is being processed",
-            "thank you",
+            "request has been received",
             "dear customer, you have bought",
-            "allocated"
+            "will receive confirmation",
+            "allocated",
+            "credited",
+            "activated",
+            "enjoy your"
         )
         if (successKeywords.any { lower.contains(it) }) {
             return UssdExecutionResult.Success(responseText)
@@ -294,10 +364,18 @@ object UssdSessionCoordinator {
 
         val result = withTimeoutOrNull(timeoutMs) { session.deferred.await() }
         if (result == null) {
-            clearSession()
+            val expiredSession = clearSession()
+            val lastScreen = expiredSession?.lastDialogText?.takeIf { it.isNotBlank() }
+            val stepProgress = expiredSession?.let { "${it.currentStepIndex}/${it.steps.size}" } ?: "?/?"
+            val captured = if (lastScreen != null) {
+                "Timed out at step $stepProgress. Last Safaricom screen: $lastScreen"
+            } else {
+                "No USSD dialog text captured before ${timeoutMs / 1000}s timeout"
+            }
             return UssdExecutionResult.Failure(
                 reason = "Interactive $baseCode USSD session timed out after ${timeoutMs / 1000}s",
-                isTransient = true
+                isTransient = true,
+                carrierMessage = captured
             )
         }
         return result

@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -226,9 +227,16 @@ fun PurchaseOrderCard(
     modifier: Modifier = Modifier
 ) {
     var showPhoneFixDialog by remember { mutableStateOf(false) }
+    var showOrderDetailDialog by remember { mutableStateOf(false) }
     val bingwaColors = LocalBingwaColors.current
 
-    CrispCard(modifier = modifier.fillMaxWidth()) {
+    CrispCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable { showOrderDetailDialog = true }
+            .testTag("order_card_${order.id}")
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -317,23 +325,64 @@ fun PurchaseOrderCard(
                 }
             }
 
-            val detailNote = when {
-                order.errorReason.isNotBlank() -> order.errorReason
-                order.lastUssdResponse.isNotBlank() -> order.lastUssdResponse
-                else -> ""
-            }
-            if (detailNote.isNotBlank()) {
+            if (order.errorReason.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = detailNote,
+                    text = order.errorReason,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (order.status == OrderStatus.FAILED) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (order.lastUssdResponse.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    color = bingwaColors.subtleSurface,
+                    border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Safaricom Reply:",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Tap for full message",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = order.lastUssdResponse,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Tap for transaction details",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -387,6 +436,25 @@ fun PurchaseOrderCard(
         }
     }
 
+    if (showOrderDetailDialog) {
+        OrderDetailDialog(
+            order = order,
+            onDismiss = { showOrderDetailDialog = false },
+            onEnterPhone = {
+                showOrderDetailDialog = false
+                showPhoneFixDialog = true
+            },
+            onRetry = {
+                showOrderDetailDialog = false
+                onRetry(order.id, null)
+            },
+            onCancel = {
+                showOrderDetailDialog = false
+                onCancel(order.id)
+            }
+        )
+    }
+
     if (showPhoneFixDialog) {
         FixPhoneDialog(
             mpesaCode = order.mpesaCode,
@@ -397,6 +465,259 @@ fun PurchaseOrderCard(
                 showPhoneFixDialog = false
                 onRetry(order.id, phone)
             }
+        )
+    }
+}
+
+@Composable
+fun OrderDetailDialog(
+    order: PurchaseOrderEntity,
+    onDismiss: () -> Unit,
+    onEnterPhone: () -> Unit,
+    onRetry: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val bingwaColors = LocalBingwaColors.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .widthIn(max = 520.dp)
+                .heightIn(max = 720.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, bingwaColors.cardBorder),
+            tonalElevation = 0.dp,
+            shadowElevation = 6.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatusCircleIcon(order.status)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = order.mpesaCode,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                        Text(
+                            text = "${order.matchedBundleName.ifBlank { "Unmatched Bundle" }} • Ksh ${order.amountKes}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OrderStatusBadge(order.status, order.isDryRun)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+
+                HorizontalDivider(color = bingwaColors.cardBorder)
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = bingwaColors.subtleSurface,
+                        border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OrderMetaRow("Recipient", order.customerPhone.ifBlank { "Masked / Pending" })
+                            OrderMetaRow("Customer", order.customerName.ifBlank { "Unknown" })
+                            OrderMetaRow("Source", order.sourceChannel.replace("_", " "))
+                            OrderMetaRow("Attempts", "${order.attemptCount}/${order.maxAttempts}")
+                            OrderMetaRow("Created", formatTimestamp(order.createdAt))
+                            OrderMetaRow("Updated", formatTimestamp(order.updatedAt))
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Safaricom Last Message",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = bingwaColors.subtleSurface,
+                            border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = order.lastUssdResponse.ifBlank {
+                                        "No Safaricom USSD message was captured for this transaction."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (order.lastUssdResponse.isNotBlank()) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (order.errorReason.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Status / Failure Reason",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = if (order.status == OrderStatus.FAILED) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (order.status == OrderStatus.FAILED) {
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                                } else {
+                                    bingwaColors.subtleSurface
+                                },
+                                border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = order.errorReason,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (order.status == OrderStatus.FAILED) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (order.rawMessage.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Original M-Pesa / Source Message",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = bingwaColors.subtleSurface,
+                                border = BorderStroke(1.dp, bingwaColors.cardBorder)
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = order.rawMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = bingwaColors.cardBorder)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (order.status == OrderStatus.NEEDS_PHONE) {
+                        Button(
+                            onClick = onEnterPhone,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Enter Phone & Fulfill")
+                        }
+                    } else if (order.status in listOf(
+                            OrderStatus.FAILED,
+                            OrderStatus.UNMATCHED_AMOUNT,
+                            OrderStatus.RETRY_WAITING
+                        )
+                    ) {
+                        FilledTonalButton(
+                            onClick = onRetry,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Retry Now")
+                        }
+                    }
+
+                    if (order.status in listOf(OrderStatus.QUEUED, OrderStatus.RETRY_WAITING, OrderStatus.NEEDS_PHONE)) {
+                        OutlinedButton(
+                            onClick = onCancel,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Cancel Order")
+                        }
+                    }
+
+                    TextButton(onClick = onDismiss) {
+                        Text("Close")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrderMetaRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum"
+            ),
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

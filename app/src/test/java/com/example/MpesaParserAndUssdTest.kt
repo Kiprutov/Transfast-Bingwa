@@ -135,4 +135,28 @@ class MpesaParserAndUssdTest {
         )
         assertEquals("0712345678", matched)
     }
+
+    @Test
+    fun detectsTransientUssdLoadingDialogs() {
+        assertTrue(UssdSessionCoordinator.isTransientLoadingDialog("USSD code running..."))
+        assertTrue(UssdSessionCoordinator.isTransientLoadingDialog("Please wait..."))
+        assertFalse(
+            UssdSessionCoordinator.isTransientLoadingDialog(
+                "Dear customer, you have successfully purchased 20 Daily SMS for 0712345678."
+            )
+        )
+    }
+
+    @Test
+    fun doesNotFalselyClassifyErrorsWithThankYouOrAmbiguousPromptsAsSuccess() {
+        val errorWithThankYou = UssdSessionCoordinator.classifyCarrierResponse(
+            "Sorry, invalid choice. Thank you for using Safaricom."
+        )
+        assertTrue(errorWithThankYou is UssdExecutionResult.Failure && !errorWithThankYou.isTransient)
+
+        val ambiguousReply = UssdSessionCoordinator.classifyCarrierResponse(
+            "Dear customer, please confirm or reply 1"
+        )
+        assertNull(ambiguousReply)
+    }
 }

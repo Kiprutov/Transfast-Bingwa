@@ -49,13 +49,20 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
         val dialogText = collectText(root).trim()
         if (dialogText.isBlank()) return
 
+        val editTextNode = findFirstEditableNode(root)
+
+        // Ignore transient dialer progress dialogs like "USSD code running..."
+        if (editTextNode == null && UssdSessionCoordinator.isTransientLoadingDialog(dialogText)) {
+            return
+        }
+
         val dialogHash = dialogText.hashCode()
         if (dialogHash == session.lastHandledDialogHash) return
 
-        val editTextNode = findFirstEditableNode(root)
+        UssdSessionCoordinator.recordDialogObservation(dialogText)
 
         val classified = UssdSessionCoordinator.classifyCarrierResponse(dialogText)
-        if (classified != null && editTextNode == null) {
+        if (classified is UssdExecutionResult.Failure) {
             if (session.autoDismissDialog) {
                 clickPositiveOrDismissButton(root)
             }
@@ -63,7 +70,7 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (classified is UssdExecutionResult.Failure) {
+        if (classified is UssdExecutionResult.Success && editTextNode == null) {
             if (session.autoDismissDialog) {
                 clickPositiveOrDismissButton(root)
             }
@@ -92,12 +99,32 @@ class BingwaUssdAccessibilityService : AccessibilityService() {
             return
         }
 
+        // All steps ran, dialog closed input, but response did not match positive confirmation keywords
         if (editTextNode == null && session.currentStepIndex >= session.steps.size) {
             if (session.autoDismissDialog) {
                 clickPositiveOrDismissButton(root)
             }
             UssdSessionCoordinator.completeActiveSession(
-                UssdExecutionResult.Success(dialogText)
+                UssdExecutionResult.Failure(
+                    reason = "Unconfirmed Safaricom reply — review captured message",
+                    isTransient = false,
+                    carrierMessage = dialogText
+                )
+            )
+            return
+        }
+
+        // Unexpected early non-input dialog before all steps completed (e.g., unrecognized menu termination)
+        if (editTextNode == null && session.currentStepIndex < session.steps.size) {
+            if (session.autoDismissDialog) {
+                clickPositiveOrDismissButton(root)
+            }
+            UssdSessionCoordinator.completeActiveSession(
+                UssdExecutionResult.Failure(
+                    reason = "USSD ended early at step ${session.currentStepIndex}/${session.steps.size}",
+                    isTransient = false,
+                    carrierMessage = dialogText
+                )
             )
         }
     }

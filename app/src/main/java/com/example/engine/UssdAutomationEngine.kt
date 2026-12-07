@@ -512,11 +512,12 @@ class UssdAutomationEngine(
         when (result) {
             is UssdExecutionResult.Success -> {
                 val now = System.currentTimeMillis()
+                val capturedMessage = result.carrierMessage.ifBlank { "No carrier text captured" }
                 repository.updateOrder(
                     order.copy(
                         status = OrderStatus.FULFILLED,
                         attemptCount = attempt,
-                        lastUssdResponse = result.carrierMessage,
+                        lastUssdResponse = capturedMessage,
                         errorReason = "",
                         isDryRun = false,
                         completedAt = now
@@ -526,11 +527,12 @@ class UssdAutomationEngine(
                 repository.log(
                     LogLevel.SUCCESS,
                     "USSD",
-                    "Fulfilled ${order.mpesaCode} (${order.matchedBundleName}) -> ${order.customerPhone}: ${result.carrierMessage}",
+                    "Fulfilled ${order.mpesaCode} (${order.matchedBundleName}) -> ${order.customerPhone}: $capturedMessage",
                     order.id
                 )
             }
             is UssdExecutionResult.Failure -> {
+                val capturedMessage = result.carrierMessage.ifBlank { result.reason }
                 val canRetry = result.isTransient && attempt < order.maxAttempts
                 if (canRetry) {
                     val backoffSec = (settings.retryBaseDelaySec * 2.0.pow((attempt - 1).toDouble())).toLong()
@@ -540,14 +542,14 @@ class UssdAutomationEngine(
                             status = OrderStatus.RETRY_WAITING,
                             attemptCount = attempt,
                             nextRetryAt = retryAt,
-                            lastUssdResponse = result.carrierMessage,
+                            lastUssdResponse = capturedMessage,
                             errorReason = "${result.reason} (Retry #$attempt in ${backoffSec}s)"
                         )
                     )
                     repository.log(
                         LogLevel.WARNING,
                         "RETRY",
-                        "${order.mpesaCode} attempt $attempt failed (${result.reason}). Retrying in ${backoffSec}s.",
+                        "${order.mpesaCode} attempt $attempt failed (${result.reason}). Safaricom: $capturedMessage",
                         order.id
                     )
                     scope.launch {
@@ -562,20 +564,20 @@ class UssdAutomationEngine(
                             status = OrderStatus.FAILED,
                             attemptCount = attempt,
                             nextRetryAt = null,
-                            lastUssdResponse = result.carrierMessage,
+                            lastUssdResponse = capturedMessage,
                             errorReason = result.reason
                         )
                     )
                     repository.log(
                         LogLevel.ERROR,
                         "USSD",
-                        "Order ${order.mpesaCode} FAILED after $attempt attempt(s): ${result.reason}",
+                        "Order ${order.mpesaCode} FAILED after $attempt attempt(s): ${result.reason} | Safaricom: $capturedMessage",
                         order.id
                     )
                     notifier.notifyActionRequired(
                         orderId = order.id,
                         title = "Bundle Purchase Failed (${order.mpesaCode})",
-                        body = "Ksh ${order.amountKes} for ${order.customerPhone}: ${result.reason}"
+                        body = "Ksh ${order.amountKes} for ${order.customerPhone}: $capturedMessage"
                     )
                 }
             }

@@ -335,7 +335,7 @@ fun PurchaseOrderCard(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -569,7 +569,7 @@ fun OrderDetailDialog(
                             SelectionContainer {
                                 Text(
                                     text = order.lastUssdResponse.ifBlank {
-                                        "No Safaricom USSD message was captured for this transaction."
+                                        "No meaningful Safaricom carrier reply was received yet (see Status / Failure Reason below)."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (order.lastUssdResponse.isNotBlank()) {

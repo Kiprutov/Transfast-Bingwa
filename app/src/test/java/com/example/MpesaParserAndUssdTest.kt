@@ -159,4 +159,36 @@ class MpesaParserAndUssdTest {
         )
         assertNull(ambiguousReply)
     }
+
+    @Test
+    fun filtersDialerChromeFromMeaningfulCarrierMessagesAndFormatsStepStages() {
+        assertTrue(UssdSessionCoordinator.isNonMeaningfulDialogText("Dialing"))
+        assertTrue(UssdSessionCoordinator.isNonMeaningfulDialogText("Calling *188#"))
+        assertTrue(UssdSessionCoordinator.isNonMeaningfulDialogText("Safaricom"))
+        assertTrue(UssdSessionCoordinator.isNonMeaningfulDialogText("00:04"))
+        assertTrue(UssdSessionCoordinator.isNonMeaningfulDialogText("OK"))
+        assertFalse(UssdSessionCoordinator.isNonMeaningfulDialogText("1. Buy Daily SMS Bundle\n2. Buy Weekly SMS"))
+        assertFalse(UssdSessionCoordinator.isNonMeaningfulDialogText("Connection problem or invalid MMI code."))
+
+        val steps = listOf("8", "1", "1", "0712345678", "2")
+        assertTrue(UssdSessionCoordinator.formatStageLabel("*188#", steps, 0).contains("at dial *188#"))
+        val midStage = UssdSessionCoordinator.formatStageLabel("*188#", steps, 3)
+        assertTrue(midStage.contains("Step 3/5") && midStage.contains("sent '1'") && midStage.contains("Step 4/5 ('0712345678')"))
+        val finalStage = UssdSessionCoordinator.formatStageLabel("*188#", steps, 5)
+        assertTrue(finalStage.contains("final Step 5/5") && finalStage.contains("sent '2'"))
+
+        UssdSessionCoordinator.startInteractiveSession(
+            orderId = 99L,
+            baseCode = "*188#",
+            steps = steps,
+            autoDismissDialog = true
+        )
+        UssdSessionCoordinator.recordDialogObservation("Calling *188#")
+        assertEquals("", UssdSessionCoordinator.activeSession.value?.lastDialogText)
+        UssdSessionCoordinator.recordDialogObservation("1. 20 Daily SMS at Ksh 5")
+        UssdSessionCoordinator.recordDialogObservation("USSD code running...")
+        UssdSessionCoordinator.recordDialogObservation("Safaricom")
+        assertEquals("1. 20 Daily SMS at Ksh 5", UssdSessionCoordinator.activeSession.value?.lastDialogText)
+        UssdSessionCoordinator.clearSession()
+    }
 }

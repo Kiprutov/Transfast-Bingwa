@@ -512,7 +512,7 @@ class UssdAutomationEngine(
         when (result) {
             is UssdExecutionResult.Success -> {
                 val now = System.currentTimeMillis()
-                val capturedMessage = result.carrierMessage.ifBlank { "No carrier text captured" }
+                val capturedMessage = result.carrierMessage.trim()
                 repository.updateOrder(
                     order.copy(
                         status = OrderStatus.FULFILLED,
@@ -527,12 +527,13 @@ class UssdAutomationEngine(
                 repository.log(
                     LogLevel.SUCCESS,
                     "USSD",
-                    "Fulfilled ${order.mpesaCode} (${order.matchedBundleName}) -> ${order.customerPhone}: $capturedMessage",
+                    "Fulfilled ${order.mpesaCode} (${order.matchedBundleName}) -> ${order.customerPhone}: ${capturedMessage.ifBlank { "Confirmed" }}",
                     order.id
                 )
             }
             is UssdExecutionResult.Failure -> {
-                val capturedMessage = result.carrierMessage.ifBlank { result.reason }
+                val capturedMessage = result.carrierMessage.trim()
+                val safaricomSuffix = if (capturedMessage.isNotBlank()) " | Safaricom: $capturedMessage" else ""
                 val canRetry = result.isTransient && attempt < order.maxAttempts
                 if (canRetry) {
                     val backoffSec = (settings.retryBaseDelaySec * 2.0.pow((attempt - 1).toDouble())).toLong()
@@ -549,7 +550,7 @@ class UssdAutomationEngine(
                     repository.log(
                         LogLevel.WARNING,
                         "RETRY",
-                        "${order.mpesaCode} attempt $attempt failed (${result.reason}). Safaricom: $capturedMessage",
+                        "${order.mpesaCode} attempt $attempt failed (${result.reason})$safaricomSuffix",
                         order.id
                     )
                     scope.launch {
@@ -571,13 +572,13 @@ class UssdAutomationEngine(
                     repository.log(
                         LogLevel.ERROR,
                         "USSD",
-                        "Order ${order.mpesaCode} FAILED after $attempt attempt(s): ${result.reason} | Safaricom: $capturedMessage",
+                        "Order ${order.mpesaCode} FAILED after $attempt attempt(s): ${result.reason}$safaricomSuffix",
                         order.id
                     )
                     notifier.notifyActionRequired(
                         orderId = order.id,
                         title = "Bundle Purchase Failed (${order.mpesaCode})",
-                        body = "Ksh ${order.amountKes} for ${order.customerPhone}: $capturedMessage"
+                        body = "Ksh ${order.amountKes} for ${order.customerPhone}: ${capturedMessage.ifBlank { result.reason }}"
                     )
                 }
             }

@@ -28,6 +28,7 @@ sealed class UssdExecutionResult {
 
 data class ActiveUssdSession(
     val orderId: Long,
+    val baseCode: String,
     val steps: List<String>,
     val currentStepIndex: Int = 0,
     val autoDismissDialog: Boolean = true,
@@ -44,17 +45,22 @@ object UssdSessionCoordinator {
     private val _activeSession = MutableStateFlow<ActiveUssdSession?>(null)
     val activeSession: StateFlow<ActiveUssdSession?> = _activeSession.asStateFlow()
 
+    private val callTimerRegex = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")
+    private val pureShortcodeRegex = Regex("^[*#][0-9*#]+#$")
+
     fun setAccessibilityConnected(connected: Boolean) {
         _accessibilityConnected.value = connected
     }
 
     fun startInteractiveSession(
         orderId: Long,
+        baseCode: String,
         steps: List<String>,
         autoDismissDialog: Boolean
     ): ActiveUssdSession {
         val session = ActiveUssdSession(
             orderId = orderId,
+            baseCode = baseCode,
             steps = steps,
             currentStepIndex = 0,
             autoDismissDialog = autoDismissDialog
@@ -63,14 +69,34 @@ object UssdSessionCoordinator {
         return session
     }
 
+    fun formatStageLabel(baseCode: String, steps: List<String>, completedSteps: Int): String {
+        val total = steps.size
+        if (total == 0) return "while dialing $baseCode"
+        return when {
+            completedSteps <= 0 ->
+                "at dial $baseCode (before Step 1/$total '${steps.first()}')"
+            completedSteps < total ->
+                "after Step $completedSteps/$total (sent '${steps[completedSteps - 1]}'), waiting for Step ${completedSteps + 1}/$total ('${steps[completedSteps]}')"
+            else ->
+                "after final Step $total/$total (sent '${steps.last()}')"
+        }
+    }
+
     fun recordDialogObservation(dialogText: String) {
         val current = _activeSession.value ?: return
         val clean = dialogText.trim()
-        if (clean.isBlank() || isTransientLoadingDialog(clean)) return
-        val updatedTranscript = if (current.stepTranscript.lastOrNull() == clean) {
+        if (clean.isBlank() || isNonMeaningfulDialogText(clean)) return
+        val stageTag = if (current.currentStepIndex <= 0) {
+            "[Dial ${current.baseCode}]"
+        } else {
+            val idx = current.currentStepIndex.coerceAtMost(current.steps.size)
+            "[After Step $idx/${current.steps.size} '${current.steps[idx - 1]}']"
+        }
+        val entry = "$stageTag $clean"
+        val updatedTranscript = if (current.stepTranscript.lastOrNull() == entry) {
             current.stepTranscript
         } else {
-            (current.stepTranscript + clean).takeLast(8)
+            (current.stepTranscript + entry).takeLast(10)
         }
         _activeSession.value = current.copy(
             lastDialogText = clean,
@@ -98,12 +124,13 @@ object UssdSessionCoordinator {
         val current = _activeSession.value
         _activeSession.value = null
         if (current != null && !current.deferred.isCompleted) {
-            val captured = current.lastDialogText.ifBlank { "No Safaricom dialog captured" }
+            val stage = formatStageLabel(current.baseCode, current.steps, current.currentStepIndex)
+            val meaningful = current.lastDialogText.takeIf { !isNonMeaningfulDialogText(it) }.orEmpty()
             current.deferred.complete(
                 UssdExecutionResult.Failure(
-                    reason = "USSD session cancelled or timed out",
+                    reason = "USSD session cancelled or timed out $stage",
                     isTransient = true,
-                    carrierMessage = captured
+                    carrierMessage = meaningful
                 )
             )
         }
@@ -116,16 +143,75 @@ object UssdSessionCoordinator {
         val loadingPhrases = listOf(
             "ussd code running",
             "running ussd",
+            "ussd running",
             "please wait",
             "loading",
-            "sending"
+            "sending",
+            "processing request",
+            "requesting"
         )
-        return lower.length <= 60 && loadingPhrases.any { lower.contains(it) }
+        return lower.length <= 70 && loadingPhrases.any { lower.contains(it) }
+    }
+
+    fun isNonMeaningfulDialogText(responseText: String): Boolean {
+        val clean = responseText.trim()
+        if (clean.isBlank()) return true
+        if (isTransientLoadingDialog(clean)) return true
+
+        val lower = clean.lowercase()
+        if (callTimerRegex.matches(lower) || pureShortcodeRegex.matches(lower)) return true
+
+        val stripped = lower.trimEnd('.', ':', '!', '…').trim()
+        val chromeTitles = setOf(
+            "ussd",
+            "ussd code",
+            "phone",
+            "dialer",
+            "dialing",
+            "calling",
+            "call",
+            "call ended",
+            "hanging up",
+            "connecting",
+            "safaricom",
+            "safaricom+",
+            "sim 1",
+            "sim 2",
+            "sim1",
+            "sim2",
+            "ok",
+            "cancel",
+            "send",
+            "reply",
+            "dismiss",
+            "close",
+            "done",
+            "alert",
+            "info",
+            "information",
+            "network message",
+            "carrier info",
+            "mobile network",
+            "end call",
+            "keypad",
+            "speaker",
+            "mute",
+            "hold"
+        )
+        if (stripped in chromeTitles) return true
+
+        if ((lower.startsWith("calling ") || lower.startsWith("dialing ")) && clean.length <= 45) {
+            return true
+        }
+        if (clean.length <= 2 && !clean.all { it.isDigit() }) {
+            return true
+        }
+        return false
     }
 
     fun classifyCarrierResponse(responseText: String): UssdExecutionResult? {
         val lower = responseText.trim().lowercase()
-        if (lower.isBlank() || isTransientLoadingDialog(lower)) return null
+        if (lower.isBlank() || isNonMeaningfulDialogText(responseText)) return null
 
         val mmiAndNetworkTransientKeywords = listOf(
             "connection problem",
@@ -305,7 +391,7 @@ object UssdSessionCoordinator {
 
         return withTimeoutOrNull(timeoutMs) { deferred.await() }
             ?: UssdExecutionResult.Failure(
-                reason = "USSD response timed out after ${timeoutMs / 1000}s",
+                reason = "Direct USSD ($ussdCode) timed out after ${timeoutMs / 1000}s",
                 isTransient = true
             )
     }
@@ -339,6 +425,7 @@ object UssdSessionCoordinator {
 
         val session = startInteractiveSession(
             orderId = orderId,
+            baseCode = baseCode,
             steps = steps,
             autoDismissDialog = autoDismissDialog
         )
@@ -357,7 +444,7 @@ object UssdSessionCoordinator {
         } catch (t: Throwable) {
             clearSession()
             return UssdExecutionResult.Failure(
-                reason = "Unable to dial $baseCode: ${t.message}",
+                reason = "Unable to dial $baseCode (before Step 1/${steps.size}): ${t.message}",
                 isTransient = true
             )
         }
@@ -365,17 +452,14 @@ object UssdSessionCoordinator {
         val result = withTimeoutOrNull(timeoutMs) { session.deferred.await() }
         if (result == null) {
             val expiredSession = clearSession()
-            val lastScreen = expiredSession?.lastDialogText?.takeIf { it.isNotBlank() }
-            val stepProgress = expiredSession?.let { "${it.currentStepIndex}/${it.steps.size}" } ?: "?/?"
-            val captured = if (lastScreen != null) {
-                "Timed out at step $stepProgress. Last Safaricom screen: $lastScreen"
-            } else {
-                "No USSD dialog text captured before ${timeoutMs / 1000}s timeout"
-            }
+            val stage = formatStageLabel(baseCode, steps, expiredSession?.currentStepIndex ?: 0)
+            val lastScreen = expiredSession?.lastDialogText
+                ?.takeIf { it.isNotBlank() && !isNonMeaningfulDialogText(it) }
+                .orEmpty()
             return UssdExecutionResult.Failure(
-                reason = "Interactive $baseCode USSD session timed out after ${timeoutMs / 1000}s",
+                reason = "Timed out after ${timeoutMs / 1000}s $stage",
                 isTransient = true,
-                carrierMessage = captured
+                carrierMessage = lastScreen
             )
         }
         return result
